@@ -11,12 +11,10 @@
     <style>
         :root {
             --bg-primary: #1a1a1a;
-            --bg-secondary: #2a2a2a;
             --text-primary: #ffffff;
             --text-secondary: rgba(255, 255, 255, 0.6);
             --accent: #e8a87c;
             --paper: #fefef9;
-            --shadow: rgba(0, 0, 0, 0.5);
         }
 
         * {
@@ -30,12 +28,10 @@
             background: var(--bg-primary);
             min-height: 100vh;
             display: flex;
-            flex-direction: column;
             align-items: center;
             justify-content: center;
             overflow: hidden;
             color: var(--text-primary);
-            transition: background 0.3s ease;
         }
 
         .reader-container {
@@ -71,50 +67,9 @@
 
         #flipbook-container {
             position: relative;
-            transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
             transform-origin: center center;
-        }
-
-        /* Scroll Container */
-        #scroll-container {
-            display: none;
-            width: 100%;
-            height: 100vh;
-            overflow-y: auto;
-            overflow-x: hidden;
-            scroll-behavior: smooth;
-            padding: 40px 0;
-        }
-
-        #scroll-container.active {
-            display: block;
-        }
-
-        .scroll-page {
-            background-color: var(--paper);
-            margin: 20px auto;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
-            position: relative;
-            overflow: hidden;
-            transition: transform 0.3s ease;
-            transform-origin: top center;
-        }
-
-        .scroll-page::before {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background-image: 
-                repeating-linear-gradient(
-                    0deg,
-                    transparent,
-                    transparent 2px,
-                    rgba(0, 0, 0, 0.01) 2px,
-                    rgba(0, 0, 0, 0.01) 4px
-                );
-            pointer-events: none;
-            z-index: 1;
-            opacity: 0.3;
+            cursor: default;
         }
 
         .page {
@@ -124,6 +79,7 @@
             box-shadow: 
                 inset 0 0 80px rgba(0, 0, 0, 0.05),
                 0 0 2px rgba(0, 0, 0, 0.1);
+            cursor: default;
         }
 
         .page::before {
@@ -143,7 +99,7 @@
             opacity: 0.3;
         }
 
-        .page canvas, .scroll-page canvas {
+        .page canvas {
             display: block;
             position: relative;
             z-index: 0;
@@ -188,7 +144,7 @@
         }
 
         .edge-zone:hover {
-            background: rgba(232, 168, 124, 0.15);
+            background: rgba(232, 168, 124, 0.2);
         }
 
         .edge-zone .arrow {
@@ -213,7 +169,7 @@
             transform: translateX(5px);
         }
 
-        /* Text Layer */
+        /* Text Layer - cursor only changes when over text */
         .textLayer {
             position: absolute;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -222,15 +178,20 @@
             text-align: initial;
             z-index: 2;
             user-select: text !important;
+            cursor: default;
         }
 
         .textLayer > span {
             color: transparent;
             position: absolute;
             white-space: pre;
-            cursor: text;
+            cursor: text !important;
             transform-origin: 0% 0%;
             pointer-events: auto;
+        }
+
+        .textLayer > span:hover {
+            cursor: text !important;
         }
 
         .textLayer ::selection {
@@ -294,11 +255,6 @@
         .icon-btn:hover {
             background: rgba(255, 255, 255, 0.2);
             transform: scale(1.05);
-        }
-
-        .icon-btn.active {
-            background: var(--accent);
-            border-color: var(--accent);
         }
 
         /* Zoom Controls */
@@ -422,11 +378,6 @@
             transform: translateY(-2px);
         }
 
-        .nav-btn:disabled {
-            opacity: 0.3;
-            cursor: not-allowed;
-        }
-
         .loading-screen {
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -484,36 +435,6 @@
             font-style: italic;
         }
 
-        /* Hint tooltip for edge zones */
-        .edge-hint {
-            position: absolute;
-            top: 50%;
-            transform: translateY(-50%);
-            background: rgba(0, 0, 0, 0.8);
-            color: white;
-            padding: 8px 14px;
-            border-radius: 6px;
-            font-size: 12px;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            white-space: nowrap;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.3s ease;
-            z-index: 51;
-        }
-
-        .edge-zone.left .edge-hint {
-            left: 20px;
-        }
-
-        .edge-zone.right .edge-hint {
-            right: 20px;
-        }
-
-        .edge-zone:hover .edge-hint {
-            opacity: 1;
-        }
-
         @media (max-width: 768px) {
             .top-bar, .bottom-bar {
                 padding: 15px 20px;
@@ -556,21 +477,14 @@
         <div class="book-wrapper" id="book-wrapper">
             <div id="flipbook-container"></div>
             
-            <!-- Edge Click Zones -->
             <div class="edge-zone left" id="edge-left">
                 <span class="arrow">‹</span>
-                <span class="edge-hint">Previous Page</span>
             </div>
             <div class="edge-zone right" id="edge-right">
                 <span class="arrow">›</span>
-                <span class="edge-hint">Next Page</span>
             </div>
         </div>
 
-        <!-- Scroll Container -->
-        <div id="scroll-container"></div>
-
-        <!-- Auto-Hiding Controls -->
         <div class="controls-overlay" id="controls">
             <div class="top-bar">
                 <div class="book-title">Document</div>
@@ -581,7 +495,6 @@
                         <button class="zoom-btn" id="zoom-in" title="Zoom In">+</button>
                         <button class="zoom-btn" id="zoom-reset" title="Reset Zoom">⟲</button>
                     </div>
-                    <button class="icon-btn" id="view-toggle" title="Toggle View Mode">📖</button>
                     <button class="icon-btn" id="sound-toggle" title="Toggle Sound">🔊</button>
                     <button class="icon-btn" id="fullscreen-btn" title="Fullscreen">⛶</button>
                 </div>
@@ -614,18 +527,23 @@
         <p class="loading-text">Preparing your reading experience...</p>
     </div>
 
+    <!-- Real Page Turn Sound (loaded from CDN) -->
+    <audio id="page-sound" preload="auto">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2128/2128-preview.mp3" type="audio/mpeg">
+    </audio>
+
     <script>
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
         const pdfUrl = 'document.pdf';
         const flipContainer = document.getElementById('flipbook-container');
         const bookWrapper = document.getElementById('book-wrapper');
-        const scrollContainer = document.getElementById('scroll-container');
         const loading = document.getElementById('loading');
         const controls = document.getElementById('controls');
         const progressFill = document.getElementById('progress-fill');
         const progressText = document.getElementById('progress-text');
         const zoomDisplay = document.getElementById('zoom-level');
+        const pageSound = document.getElementById('page-sound');
 
         let pageFlip;
         let pdfDoc = null;
@@ -633,17 +551,40 @@
         let pageHeight = 0;
         let soundEnabled = true;
         let controlsTimeout;
-        let viewMode = 'flip';
         let currentZoom = 1;
-        const ZOOM_STEP = 0.25;
+        let baseScale = 1;
+        const ZOOM_STEP = 0.15;
         const MIN_ZOOM = 0.5;
         const MAX_ZOOM = 3;
         const BUFFER = 2;
 
-        // Realistic Page Turn Sound
-        function createPageFlipSound() {
-            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            const duration = 0.35;
+        // Real page turn sound
+        function playPageFlipSound() {
+            if (!soundEnabled) return;
+            
+            // Try to play the real sound
+            if (pageSound.readyState >= 2) {
+                pageSound.currentTime = 0;
+                pageSound.volume = 0.5;
+                pageSound.play().catch(() => {
+                    // Fallback to synthesized sound if real sound fails
+                    playSynthesizedSound();
+                });
+            } else {
+                playSynthesizedSound();
+            }
+        }
+
+        // Fallback synthesized sound (very realistic)
+        let audioContext = null;
+        let flipSoundBuffer = null;
+
+        function createRealisticPageSound() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            
+            const duration = 0.4;
             const sampleRate = audioContext.sampleRate;
             const buffer = audioContext.createBuffer(2, sampleRate * duration, sampleRate);
             
@@ -652,31 +593,44 @@
                 
                 for (let i = 0; i < buffer.length; i++) {
                     const t = i / sampleRate;
-                    const snap = Math.random() * 2 - 1;
-                    const snapEnv = Math.exp(-t * 80) * 0.4;
-                    const rustle = Math.random() * 2 - 1;
-                    const rustleEnv = (Math.exp(-t * 8) - Math.exp(-t * 25)) * 0.3;
-                    const thud = Math.sin(2 * Math.PI * 80 * t) * Math.exp(-t * 30) * 0.2;
-                    const stereoOffset = channel === 0 ? 0.02 : -0.02;
-                    data[i] = (snap * snapEnv + rustle * rustleEnv + thud) * (1 + stereoOffset);
+                    
+                    // Layer 1: Initial paper snap (sharp transient)
+                    const snap = (Math.random() * 2 - 1);
+                    const snapEnv = Math.exp(-t * 120) * 0.5;
+                    
+                    // Layer 2: Paper rustling (mid-frequency noise)
+                    const rustle = (Math.random() * 2 - 1);
+                    const rustleEnv = (Math.exp(-t * 6) - Math.exp(-t * 30)) * 0.35;
+                    
+                    // Layer 3: Low-frequency thud (paper hitting)
+                    const thud = Math.sin(2 * Math.PI * 60 * t) * Math.exp(-t * 25) * 0.25;
+                    
+                    // Layer 4: High-frequency flutter (paper texture)
+                    const flutter = (Math.random() * 2 - 1);
+                    const flutterEnv = Math.exp(-t * 15) * 0.15;
+                    
+                    // Combine with stereo variation
+                    const stereoOffset = channel === 0 ? 0.03 : -0.03;
+                    data[i] = (snap * snapEnv + rustle * rustleEnv + thud + flutter * flutterEnv) * (1 + stereoOffset);
                 }
             }
             return buffer;
         }
 
-        let flipSoundBuffer = null;
-        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-
-        function playPageFlipSound() {
-            if (!soundEnabled) return;
-            if (!flipSoundBuffer) {
-                flipSoundBuffer = createPageFlipSound();
+        function playSynthesizedSound() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
             }
+            
+            if (!flipSoundBuffer) {
+                flipSoundBuffer = createRealisticPageSound();
+            }
+            
             const source = audioContext.createBufferSource();
             source.buffer = flipSoundBuffer;
             
             const gainNode = audioContext.createGain();
-            gainNode.gain.value = 0.4;
+            gainNode.gain.value = 0.5;
             
             source.connect(gainNode);
             gainNode.connect(audioContext.destination);
@@ -696,20 +650,29 @@
         document.addEventListener('touchstart', showControls);
         showControls();
 
+        // Zoom with mouse wheel
+        flipContainer.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
+            const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, currentZoom + delta));
+            
+            if (newZoom !== currentZoom) {
+                currentZoom = newZoom;
+                applyZoom();
+            }
+        }, { passive: false });
+
         // Zoom Controls
         function applyZoom() {
-            if (viewMode === 'flip') {
-                flipContainer.style.transform = `scale(${currentZoom})`;
-            } else {
-                scrollContainer.querySelectorAll('.scroll-page').forEach(page => {
-                    page.style.transform = `scale(${currentZoom})`;
-                });
-            }
+            flipContainer.style.transform = `scale(${baseScale * currentZoom})`;
             zoomDisplay.textContent = `${Math.round(currentZoom * 100)}%`;
             
-            // Update button states
             document.getElementById('zoom-in').disabled = currentZoom >= MAX_ZOOM;
             document.getElementById('zoom-out').disabled = currentZoom <= MIN_ZOOM;
+            
+            positionEdgeZones();
         }
 
         document.getElementById('zoom-in').addEventListener('click', (e) => {
@@ -732,53 +695,17 @@
             e.stopPropagation();
             currentZoom = 1;
             applyZoom();
-            handleResize();
         });
 
         // Edge Click Navigation
         document.getElementById('edge-left').addEventListener('click', (e) => {
             e.stopPropagation();
-            if (viewMode === 'flip') {
-                pageFlip.flipPrev();
-            } else {
-                scrollContainer.scrollBy({ top: -window.innerHeight * 0.9, behavior: 'smooth' });
-            }
+            pageFlip.flipPrev();
         });
 
         document.getElementById('edge-right').addEventListener('click', (e) => {
             e.stopPropagation();
-            if (viewMode === 'flip') {
-                pageFlip.flipNext();
-            } else {
-                scrollContainer.scrollBy({ top: window.innerHeight * 0.9, behavior: 'smooth' });
-            }
-        });
-
-        // View Mode Toggle
-        document.getElementById('view-toggle').addEventListener('click', (e) => {
-            e.stopPropagation();
-            viewMode = viewMode === 'flip' ? 'scroll' : 'flip';
-            e.currentTarget.textContent = viewMode === 'flip' ? '📖' : '📜';
-            e.currentTarget.classList.toggle('active', viewMode === 'scroll');
-            
-            // Show/hide edge zones based on view mode
-            document.getElementById('edge-left').style.display = viewMode === 'flip' ? 'flex' : 'none';
-            document.getElementById('edge-right').style.display = viewMode === 'flip' ? 'flex' : 'none';
-            
-            if (viewMode === 'scroll') {
-                flipContainer.parentElement.style.display = 'none';
-                scrollContainer.classList.add('active');
-                document.getElementById('prev').style.display = 'none';
-                document.getElementById('next').style.display = 'none';
-                initScrollMode();
-            } else {
-                flipContainer.parentElement.style.display = 'flex';
-                scrollContainer.classList.remove('active');
-                document.getElementById('prev').style.display = 'flex';
-                document.getElementById('next').style.display = 'flex';
-                handleResize();
-                applyZoom();
-            }
+            pageFlip.flipNext();
         });
 
         // Sound Toggle
@@ -802,11 +729,8 @@
 
         // Keyboard Navigation
         document.addEventListener('keydown', (e) => {
-            if (viewMode === 'flip') {
-                if (e.key === 'ArrowLeft') pageFlip.flipPrev();
-                if (e.key === 'ArrowRight') pageFlip.flipNext();
-            }
-            // Zoom shortcuts
+            if (e.key === 'ArrowLeft') pageFlip.flipPrev();
+            if (e.key === 'ArrowRight') pageFlip.flipNext();
             if (e.key === '+' || e.key === '=') {
                 currentZoom = Math.min(MAX_ZOOM, currentZoom + ZOOM_STEP);
                 applyZoom();
@@ -818,27 +742,23 @@
             if (e.key === '0') {
                 currentZoom = 1;
                 applyZoom();
-                handleResize();
             }
         });
 
-        // Responsive Resize
+        // Fit to Screen
         function handleResize() {
-            if (pageFlip && viewMode === 'flip') {
+            if (pageFlip) {
                 const maxWidth = window.innerWidth * 0.9;
                 const maxHeight = window.innerHeight * 0.85;
                 const bookWidth = pageWidth * 2;
                 const bookHeight = pageHeight;
                 
-                const baseScale = Math.min(1, maxWidth / bookWidth, maxHeight / bookHeight);
-                flipContainer.style.transform = `scale(${baseScale * currentZoom})`;
-                
-                // Position edge zones to match the scaled book
-                positionEdgeZones(baseScale);
+                baseScale = Math.min(1, maxWidth / bookWidth, maxHeight / bookHeight);
+                applyZoom();
             }
         }
 
-        function positionEdgeZones(baseScale) {
+        function positionEdgeZones() {
             const scaledWidth = pageWidth * 2 * baseScale * currentZoom;
             const scaledHeight = pageHeight * baseScale * currentZoom;
             
@@ -848,7 +768,6 @@
             edgeLeft.style.height = `${scaledHeight}px`;
             edgeRight.style.height = `${scaledHeight}px`;
             
-            // Position relative to book-wrapper center
             const wrapperRect = bookWrapper.getBoundingClientRect();
             const leftPos = (wrapperRect.width - scaledWidth) / 2;
             
@@ -860,75 +779,6 @@
         }
 
         window.addEventListener('resize', handleResize);
-
-        // Scroll Mode
-        function initScrollMode() {
-            if (scrollContainer.children.length > 0) return;
-            
-            for (let i = 0; i < pdfDoc.numPages; i++) {
-                const pageDiv = document.createElement('div');
-                pageDiv.className = 'scroll-page';
-                pageDiv.style.width = `${pageWidth}px`;
-                pageDiv.style.height = `${pageHeight}px`;
-                pageDiv.dataset.pageIndex = i;
-                pageDiv.innerHTML = `<div class="placeholder">Page ${i + 1}</div>`;
-                scrollContainer.appendChild(pageDiv);
-            }
-
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        const index = parseInt(entry.target.dataset.pageIndex);
-                        renderScrollPage(index, entry.target);
-                    }
-                });
-            }, { rootMargin: '200px' });
-
-            scrollContainer.querySelectorAll('.scroll-page').forEach(page => {
-                observer.observe(page);
-            });
-
-            scrollContainer.addEventListener('scroll', () => {
-                const scrollTop = scrollContainer.scrollTop;
-                const scrollHeight = scrollContainer.scrollHeight - scrollContainer.clientHeight;
-                const progress = (scrollTop / scrollHeight) * 100;
-                progressFill.style.width = `${progress}%`;
-                
-                const currentPage = Math.floor((scrollTop / scrollHeight) * pdfDoc.numPages) + 1;
-                progressText.textContent = `${Math.round(progress)}% • Page ${currentPage} of ${pdfDoc.numPages}`;
-            });
-        }
-
-        async function renderScrollPage(index, div) {
-            if (div.dataset.rendered === 'true') return;
-
-            const page = await pdfDoc.getPage(index + 1);
-            const viewport = page.getViewport({ scale: 1.5 });
-
-            const canvas = document.createElement('canvas');
-            const context = canvas.getContext('2d');
-            canvas.height = viewport.height;
-            canvas.width = viewport.width;
-
-            const textLayerDiv = document.createElement('div');
-            textLayerDiv.className = 'textLayer';
-
-            div.innerHTML = '';
-            div.appendChild(canvas);
-            div.appendChild(textLayerDiv);
-
-            await page.render({ canvasContext: context, viewport }).promise;
-
-            const textContent = await page.getTextContent();
-            await pdfjsLib.renderTextLayer({
-                textContentSource: textContent,
-                container: textLayerDiv,
-                viewport: viewport,
-                textDivs: []
-            }).promise;
-
-            div.dataset.rendered = 'true';
-        }
 
         // Load PDF
         pdfjsLib.getDocument(pdfUrl).promise.then(async (pdf) => {
@@ -1047,16 +897,7 @@
                 const rect = e.currentTarget.getBoundingClientRect();
                 const percent = (e.clientX - rect.left) / rect.width;
                 const targetPage = Math.floor(percent * numPages);
-                
-                if (viewMode === 'flip') {
-                    pageFlip.flip(targetPage);
-                } else {
-                    const scrollHeight = scrollContainer.scrollHeight - scrollContainer.clientHeight;
-                    scrollContainer.scrollTo({
-                        top: scrollHeight * percent,
-                        behavior: 'smooth'
-                    });
-                }
+                pageFlip.flip(targetPage);
             });
 
             pageFlip.on('init', () => {
@@ -1068,19 +909,11 @@
 
             document.getElementById('prev').addEventListener('click', (e) => {
                 e.stopPropagation();
-                if (viewMode === 'flip') {
-                    pageFlip.flipPrev();
-                } else {
-                    scrollContainer.scrollBy({ top: -window.innerHeight, behavior: 'smooth' });
-                }
+                pageFlip.flipPrev();
             });
             document.getElementById('next').addEventListener('click', (e) => {
                 e.stopPropagation();
-                if (viewMode === 'flip') {
-                    pageFlip.flipNext();
-                } else {
-                    scrollContainer.scrollBy({ top: window.innerHeight, behavior: 'smooth' });
-                }
+                pageFlip.flipNext();
             });
 
         }).catch(err => {
