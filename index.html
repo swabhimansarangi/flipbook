@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beautiful PDF Flipbook</title>
+
+    <script src="https://unpkg.com/page-flip@latest/dist/js/page-flip.browser.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            color: white;
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            color: rgba(255,255,255,0.9);
+            margin-bottom: 20px;
+            font-size: clamp(0.9rem, 2vw, 1.1rem);
+        }
+
+        /* Main Container */
+        .book-wrapper {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 30px;
+            max-width: 95vw;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Controls Bar */
+        .controls-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            font-size: 14px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            font-weight: 600;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-icon {
+            padding: 10px 15px;
+            font-size: 18px;
+        }
+
+        .zoom-display {
+            font-size: 14px;
+            font-weight: 600;
+            color: #667eea;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        .page-indicator {
+            font-size: 14px;
+            color: #666;
+            font-weight: 600;
+        }
+
+        /* Flipbook Container */
+        #flipbook-container {
+            position: relative;
+            transition: transform 0.3s ease;
+            transform-origin: center center;
+            margin: 0 auto;
+        }
+
+        .page {
+            background-color: white;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            position: relative;
+            border-radius: 4px;
+        }
+
+        .page canvas {
+            display: block;
+        }
+
+        .placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #999;
+            font-size: 18px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border: 2px dashed #ddd;
+            border-radius: 4px;
+        }
+
+        /* Text Layer */
+        .textLayer {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            overflow: hidden;
+            line-height: 1.0;
+            text-align: initial;
+            z-index: 2;
+            user-select: text !important;
+        }
+
+        .textLayer > span {
+            color: transparent;
+            position: absolute;
+            white-space: pre;
+            cursor: text;
+            transform-origin: 0% 0%;
+            pointer-events: auto;
+        }
+
+        .textLayer ::selection {
+            background: rgba(102, 126, 234, 0.3);
+        }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            color: white;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Responsive Adjustments */
+        @media (max-width: 768px) {
+            .book-wrapper {
+                padding: 15px;
+            }
+
+            .controls-bar {
+                justify-content: center;
+            }
+
+            .btn {
+                padding: 8px 15px;
+                font-size: 13px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+
+            .book-wrapper {
+                padding: 10px;
+                border-radius: 12px;
+            }
+
+            .control-group {
+                gap: 5px;
+            }
+
+            .btn {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>📖 Interactive PDF Flipbook</h1>
+    <p class="subtitle">Select text, zoom, and flip through pages smoothly</p>
+
+    <div class="book-wrapper">
+        <div class="controls-bar">
+            <div class="control-group">
+                <button class="btn btn-icon" id="zoom-out" title="Zoom Out">−</button>
+                <span class="zoom-display" id="zoom-level">100%</span>
+                <button class="btn btn-icon" id="zoom-in" title="Zoom In">+</button>
+                <button class="btn btn-icon" id="zoom-reset" title="Reset Zoom">⟲</button>
+            </div>
+
+            <div class="page-indicator" id="page-indicator">Page 1 of 1</div>
+
+            <div class="control-group">
+                <button class="btn" id="prev">← Previous</button>
+                <button class="btn" id="next">Next →</button>
+            </div>
+        </div>
+
+        <div id="flipbook-container"></div>
+    </div>
+
+    <div class="loading-overlay" id="loading">
+        <div class="spinner"></div>
+        <p>Loading PDF...</p>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        const pdfUrl = 'document.pdf';
+        const container = document.getElementById('flipbook-container');
+        const loading = document.getElementById('loading');
+        const pageIndicator = document.getElementById('page-indicator');
+        const zoomDisplay = document.getElementById('zoom-level');
+
+        let pageFlip;
+        let pdfDoc = null;
+        let pageWidth = 0;
+        let pageHeight = 0;
+        let currentZoom = 1;
+        const BUFFER = 2;
+
+        // Zoom Controls
+        document.getElementById('zoom-in').addEventListener('click', () => {
+            if (currentZoom < 2) {
+                currentZoom += 0.25;
+                applyZoom();
+            }
+        });
+
+        document.getElementById('zoom-out').addEventListener('click', () => {
+            if (currentZoom > 0.5) {
+                currentZoom -= 0.25;
+                applyZoom();
+            }
+        });
+
+        document.getElementById('zoom-reset').addEventListener('click', () => {
+            currentZoom = 1;
+            applyZoom();
+        });
+
+        function applyZoom() {
+            container.style.transform = `scale(${currentZoom})`;
+            zoomDisplay.textContent = `${Math.round(currentZoom * 100)}%`;
+        }
+
+        // Responsive Resize Handler
+        function handleResize() {
+            if (pageFlip) {
+                const wrapperWidth = container.parentElement.clientWidth - 60; // Account for padding
+                const scale = Math.min(1, wrapperWidth / (pageWidth * 2)); // Account for 2-page spread
+                
+                if (scale < 1) {
+                    container.style.transform = `scale(${scale})`;
+                }
+            }
+        }
+
+        window.addEventListener('resize', handleResize);
+
+        // Load PDF
+        pdfjsLib.getDocument(pdfUrl).promise.then(async (pdf) => {
+            pdfDoc = pdf;
+            const numPages = pdf.numPages;
+            console.log(`Loaded PDF with ${numPages} pages.`);
+
+            const firstPage = await pdf.getPage(1);
+            const scale = 1.5;
+            const viewport = firstPage.getViewport({ scale });
+            pageWidth = viewport.width;
+            pageHeight = viewport.height;
+
+            // Create placeholder pages
+            const pageElements = [];
+            for (let i = 0; i < numPages; i++) {
+                const div = document.createElement('div');
+                div.className = 'page';
+                div.style.width = `${pageWidth}px`;
+                div.style.height = `${pageHeight}px`;
+                div.dataset.pageIndex = i;
+                div.innerHTML = `<div class="placeholder">Page ${i + 1}</div>`;
+                pageElements.push(div);
+            }
+
+            // Initialize PageFlip with smooth settings
+            pageFlip = new St.PageFlip(container, {
+                width: pageWidth,
+                height: pageHeight,
+                size: "stretch",
+                minWidth: 300,
+                maxWidth: 1000,
+                minHeight: 400,
+                maxHeight: 1500,
+                showCover: true,
+                useMouseEvents: true,
+                swipeDistance: 30,
+                flippingTime: 1000, // Smooth flip animation
+                mobileScrollSupport: true,
+                clickEventForward: false,
+                usePortrait: true,
+                maxShadowOpacity: 0.5
+            });
+
+            pageFlip.loadFromHTML(pageElements);
+
+            // Lazy loading logic
+            async function renderPage(index) {
+                const div = pageElements[index];
+                if (div.dataset.rendered === 'true') return;
+
+                const page = await pdfDoc.getPage(index + 1);
+                const viewport = page.getViewport({ scale });
+
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+
+                const textLayerDiv = document.createElement('div');
+                textLayerDiv.className = 'textLayer';
+                
+                // Prevent page flip when selecting text
+                textLayerDiv.addEventListener('mousedown', (e) => e.stopPropagation());
+                textLayerDiv.addEventListener('touchstart', (e) => e.stopPropagation());
+                textLayerDiv.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+                div.innerHTML = '';
+                div.appendChild(canvas);
+                div.appendChild(textLayerDiv);
+
+                await page.render({ canvasContext: context, viewport }).promise;
+
+                const textContent = await page.getTextContent();
+                await pdfjsLib.renderTextLayer({
+                    textContentSource: textContent,
+                    container: textLayerDiv,
+                    viewport: viewport,
+                    textDivs: []
+                }).promise;
+
+                div.dataset.rendered = 'true';
+            }
+
+            function clearPage(index) {
+                const div = pageElements[index];
+                if (div.dataset.rendered === 'true') {
+                    div.innerHTML = `<div class="placeholder">Page ${index + 1}</div>`;
+                    div.dataset.rendered = 'false';
+                }
+            }
+
+            async function updateVisiblePages() {
+                const currentIndex = pageFlip.getCurrentPageIndex();
+                const promises = [];
+
+                for (let i = 0; i < numPages; i++) {
+                    if (Math.abs(i - currentIndex) <= BUFFER) {
+                        promises.push(renderPage(i));
+                    } else {
+                        clearPage(i);
+                    }
+                }
+                await Promise.all(promises);
+
+                // Update page indicator
+                pageIndicator.textContent = `Page ${currentIndex + 1} of ${numPages}`;
+            }
+
+            pageFlip.on('init', () => {
+                loading.style.display = 'none';
+                updateVisiblePages();
+                handleResize();
+            });
+            pageFlip.on('flip', updateVisiblePages);
+
+            // Navigation buttons
+            document.getElementById('prev').addEventListener('click', () => pageFlip.flipPrev());
+            document.getElementById('next').addEventListener('click', () => pageFlip.flipNext());
+
+        }).catch(err => {
+            console.error("Error loading PDF:", err);
+            loading.innerHTML = `<p style="color: white; font-size: 18px;">❌ Error loading PDF. Make sure it's named 'document.pdf' and you're running this on a server.</p>`;
+        });
+    </script>
+</body>
+</html>
