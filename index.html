@@ -163,7 +163,10 @@
 
                 const textLayerDiv = document.createElement('div');
                 textLayerDiv.className = 'textLayer';
-
+                textLayerDiv.addEventListener('mousedown', (e) => e.stopPropagation());
+                textLayerDiv.addEventListener('touchstart', (e) => e.stopPropagation());
+                textLayerDiv.addEventListener('pointerdown', (e) => e.stopPropagation());
+               
                 div.innerHTML = ''; // Clear placeholder
                 div.appendChild(canvas);
                 div.appendChild(textLayerDiv);
