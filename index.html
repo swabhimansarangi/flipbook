@@ -172,14 +172,14 @@
                 await page.render({ canvasContext: context, viewport }).promise;
 
                 // Render selectable text layer
-                const textContent = await page.getTextContent();
-                const textLayer = new pdfjsLib.TextLayer({
-                    textContentSource: textContent,
-                    container: textLayerDiv,
-                    viewport: viewport,
-                    textDivs: []
-                });
-                await textLayer.render();
+                // NEW CODE:
+const textContent = await page.getTextContent();
+await pdfjsLib.renderTextLayer({
+    textContentSource: textContent,
+    container: textLayerDiv,
+    viewport: viewport,
+    textDivs: []
+}).promise;
 
                 div.dataset.rendered = 'true';
             }
