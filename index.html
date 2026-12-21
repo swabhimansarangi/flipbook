@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Beautiful PDF Flipbook</title>
+    <title>Premium PDF Flipbook</title>
 
     <script src="https://unpkg.com/page-flip@latest/dist/js/page-flip.browser.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -16,114 +16,171 @@
         }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: radial-gradient(ellipse at top, #1a1a2e 0%, #0f0f1e 100%);
             min-height: 100vh;
             display: flex;
             flex-direction: column;
             align-items: center;
             padding: 20px;
             overflow-x: hidden;
+            color: #fff;
         }
 
         h1 {
-            color: white;
-            font-size: clamp(1.5rem, 4vw, 2.5rem);
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            font-size: clamp(1.8rem, 4vw, 2.8rem);
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            letter-spacing: -0.5px;
         }
 
         .subtitle {
-            color: rgba(255,255,255,0.9);
-            margin-bottom: 20px;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 30px;
             font-size: clamp(0.9rem, 2vw, 1.1rem);
+            font-weight: 300;
         }
 
         /* Main Container */
         .book-wrapper {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            padding: 30px;
-            max-width: 95vw;
-            overflow: hidden;
             position: relative;
+            max-width: 95vw;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 2000px;
         }
 
-        /* Controls Bar */
-        .controls-bar {
+        /* Floating Controls - Top */
+        .floating-controls-top {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
             display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
+            gap: 12px;
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(20px);
+            border-radius: 50px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 0.7;
+        }
+
+        .floating-controls-top:hover {
+            opacity: 1;
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateX(-50%) translateY(-2px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Floating Controls - Bottom */
+        .floating-controls-bottom {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: flex;
             gap: 15px;
-        }
-
-        .control-group {
-            display: flex;
-            gap: 10px;
             align-items: center;
+            padding: 15px 25px;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(20px);
+            border-radius: 50px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 0.7;
         }
 
-        .btn {
-            padding: 10px 20px;
+        .floating-controls-bottom:hover {
+            opacity: 1;
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateX(-50%) translateY(2px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .control-btn {
+            padding: 10px 18px;
             font-size: 14px;
             cursor: pointer;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: rgba(255, 255, 255, 0.1);
             color: white;
-            border: none;
-            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 25px;
             transition: all 0.3s ease;
-            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
-            font-weight: 600;
+            font-weight: 500;
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
 
-        .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
         }
 
-        .btn:active {
+        .control-btn:active {
             transform: translateY(0);
         }
 
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .btn-icon {
-            padding: 10px 15px;
+        .control-btn.icon-only {
+            padding: 10px 14px;
             font-size: 18px;
         }
 
+        .control-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: transparent;
+        }
+
         .zoom-display {
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
-            color: #667eea;
-            min-width: 50px;
+            color: rgba(255,255,255,0.9);
+            min-width: 45px;
             text-align: center;
+            padding: 0 8px;
+        }
+
+        .divider {
+            width: 1px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.2);
         }
 
         .page-indicator {
-            font-size: 14px;
-            color: #666;
-            font-weight: 600;
+            font-size: 13px;
+            color: rgba(255,255,255,0.8);
+            font-weight: 500;
         }
 
         /* Flipbook Container */
         #flipbook-container {
             position: relative;
-            transition: transform 0.3s ease;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
             transform-origin: center center;
-            margin: 0 auto;
+            cursor: zoom-in;
+        }
+
+        #flipbook-container.zoomed {
+            cursor: zoom-out;
         }
 
         .page {
             background-color: white;
-            box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
             overflow: hidden;
             position: relative;
             border-radius: 4px;
@@ -166,14 +223,14 @@
         }
 
         .textLayer ::selection {
-            background: rgba(102, 126, 234, 0.3);
+            background: rgba(102, 126, 234, 0.4);
         }
 
         /* Loading Overlay */
         .loading-overlay {
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0,0,0,0.8);
+            background: rgba(0,0,0,0.9);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -183,10 +240,10 @@
         }
 
         .spinner {
-            width: 50px;
-            height: 50px;
-            border: 4px solid rgba(255,255,255,0.3);
-            border-top-color: white;
+            width: 60px;
+            height: 60px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top-color: #667eea;
             border-radius: 50%;
             animation: spin 1s linear infinite;
             margin-bottom: 20px;
@@ -196,19 +253,49 @@
             to { transform: rotate(360deg); }
         }
 
-        /* Responsive Adjustments */
+        .loading-text {
+            font-size: 16px;
+            color: rgba(255,255,255,0.8);
+            font-weight: 300;
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: absolute;
+            bottom: -40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        .control-btn:hover .tooltip {
+            opacity: 1;
+        }
+
+        /* Responsive */
         @media (max-width: 768px) {
-            .book-wrapper {
-                padding: 15px;
+            .floating-controls-top,
+            .floating-controls-bottom {
+                padding: 10px 15px;
+                gap: 8px;
             }
 
-            .controls-bar {
-                justify-content: center;
-            }
-
-            .btn {
-                padding: 8px 15px;
+            .control-btn {
+                padding: 8px 14px;
                 font-size: 13px;
+            }
+
+            .control-btn.icon-only {
+                padding: 8px 12px;
+                font-size: 16px;
             }
         }
 
@@ -217,51 +304,76 @@
                 padding: 10px;
             }
 
-            .book-wrapper {
-                padding: 10px;
-                border-radius: 12px;
+            .floating-controls-top,
+            .floating-controls-bottom {
+                padding: 8px 12px;
+                gap: 6px;
             }
 
-            .control-group {
-                gap: 5px;
-            }
-
-            .btn {
-                padding: 6px 12px;
+            .control-btn {
+                padding: 6px 10px;
                 font-size: 12px;
+            }
+
+            .divider {
+                display: none;
             }
         }
     </style>
 </head>
 <body>
 
-    <h1>📖 Interactive PDF Flipbook</h1>
-    <p class="subtitle">Select text, zoom, and flip through pages smoothly</p>
+    <h1>Premium PDF Flipbook</h1>
+    <p class="subtitle">Click anywhere to zoom • Double-click for 2x zoom • Drag to select text</p>
 
     <div class="book-wrapper">
-        <div class="controls-bar">
-            <div class="control-group">
-                <button class="btn btn-icon" id="zoom-out" title="Zoom Out">−</button>
-                <span class="zoom-display" id="zoom-level">100%</span>
-                <button class="btn btn-icon" id="zoom-in" title="Zoom In">+</button>
-                <button class="btn btn-icon" id="zoom-reset" title="Reset Zoom">⟲</button>
-            </div>
-
-            <div class="page-indicator" id="page-indicator">Page 1 of 1</div>
-
-            <div class="control-group">
-                <button class="btn" id="prev">← Previous</button>
-                <button class="btn" id="next">Next →</button>
-            </div>
+        <!-- Top Floating Controls -->
+        <div class="floating-controls-top">
+            <button class="control-btn icon-only" id="zoom-out" title="Zoom Out">
+                −
+                <span class="tooltip">Zoom Out</span>
+            </button>
+            <span class="zoom-display" id="zoom-level">100%</span>
+            <button class="control-btn icon-only" id="zoom-in" title="Zoom In">
+                +
+                <span class="tooltip">Zoom In</span>
+            </button>
+            <button class="control-btn icon-only" id="zoom-reset" title="Reset Zoom">
+                ⟲
+                <span class="tooltip">Reset</span>
+            </button>
+            <div class="divider"></div>
+            <button class="control-btn icon-only" id="sound-toggle" title="Toggle Sound">
+                🔊
+                <span class="tooltip">Toggle Sound</span>
+            </button>
         </div>
 
+        <!-- Flipbook Container -->
         <div id="flipbook-container"></div>
+
+        <!-- Bottom Floating Controls -->
+        <div class="floating-controls-bottom">
+            <button class="control-btn" id="prev">
+                ← Previous
+            </button>
+            <span class="page-indicator" id="page-indicator">Page 1 of 1</span>
+            <button class="control-btn" id="next">
+                Next →
+            </button>
+        </div>
     </div>
 
+    <!-- Loading Overlay -->
     <div class="loading-overlay" id="loading">
         <div class="spinner"></div>
-        <p>Loading PDF...</p>
+        <p class="loading-text">Loading your document...</p>
     </div>
+
+    <!-- Page Turn Sound -->
+    <audio id="page-sound" preload="auto">
+        <source src="data:audio/wav;base64,UklGZQAAABAAAEJZRkZJU1RBTVQgAAAAABAAABAAABAAABAAABAAZGF0YQAAAAA=" type="audio/wav">
+    </audio>
 
     <script>
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -271,44 +383,133 @@
         const loading = document.getElementById('loading');
         const pageIndicator = document.getElementById('page-indicator');
         const zoomDisplay = document.getElementById('zoom-level');
+        const pageSound = document.getElementById('page-sound');
 
         let pageFlip;
         let pdfDoc = null;
         let pageWidth = 0;
         let pageHeight = 0;
         let currentZoom = 1;
+        let zoomOriginX = 50;
+        let zoomOriginY = 50;
+        let soundEnabled = true;
         const BUFFER = 2;
 
+        // Generate a simple page flip sound using Web Audio API
+        function createPageFlipSound() {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const duration = 0.15;
+            const sampleRate = audioContext.sampleRate;
+            const buffer = audioContext.createBuffer(1, sampleRate * duration, sampleRate);
+            const data = buffer.getChannelData(0);
+
+            for (let i = 0; i < buffer.length; i++) {
+                const t = i / sampleRate;
+                data[i] = Math.sin(2 * Math.PI * 800 * t) * Math.exp(-t * 20) * 0.3;
+            }
+
+            return buffer;
+        }
+
+        let flipSoundBuffer = null;
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playPageFlipSound() {
+            if (!soundEnabled) return;
+
+            if (!flipSoundBuffer) {
+                flipSoundBuffer = createPageFlipSound();
+            }
+
+            const source = audioContext.createBufferSource();
+            source.buffer = flipSoundBuffer;
+            source.connect(audioContext.destination);
+            source.start();
+        }
+
+        // Sound Toggle
+        document.getElementById('sound-toggle').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-toggle');
+            btn.textContent = soundEnabled ? '🔊' : '🔇';
+            btn.classList.toggle('active', soundEnabled);
+        });
+
+        // Click-to-Zoom on Pages
+        container.addEventListener('click', (e) => {
+            if (e.target.closest('.textLayer')) return; // Don't zoom when selecting text
+
+            const rect = container.getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * 100;
+            const y = ((e.clientY - rect.top) / rect.height) * 100;
+
+            if (currentZoom === 1) {
+                // Single click: zoom to 1.5x
+                currentZoom = 1.5;
+                zoomOriginX = x;
+                zoomOriginY = y;
+                applyZoom();
+                container.classList.add('zoomed');
+            } else {
+                // Click when zoomed: reset
+                currentZoom = 1;
+                applyZoom();
+                container.classList.remove('zoomed');
+            }
+        });
+
+        container.addEventListener('dblclick', (e) => {
+            if (e.target.closest('.textLayer')) return;
+
+            const rect = container.getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * 100;
+            const y = ((e.clientY - rect.top) / rect.height) * 100;
+
+            // Double click: zoom to 2x
+            currentZoom = 2;
+            zoomOriginX = x;
+            zoomOriginY = y;
+            applyZoom();
+            container.classList.add('zoomed');
+        });
+
         // Zoom Controls
-        document.getElementById('zoom-in').addEventListener('click', () => {
+        document.getElementById('zoom-in').addEventListener('click', (e) => {
+            e.stopPropagation();
             if (currentZoom < 2) {
                 currentZoom += 0.25;
                 applyZoom();
+                if (currentZoom > 1) container.classList.add('zoomed');
             }
         });
 
-        document.getElementById('zoom-out').addEventListener('click', () => {
+        document.getElementById('zoom-out').addEventListener('click', (e) => {
+            e.stopPropagation();
             if (currentZoom > 0.5) {
                 currentZoom -= 0.25;
                 applyZoom();
+                if (currentZoom <= 1) container.classList.remove('zoomed');
             }
         });
 
-        document.getElementById('zoom-reset').addEventListener('click', () => {
+        document.getElementById('zoom-reset').addEventListener('click', (e) => {
+            e.stopPropagation();
             currentZoom = 1;
             applyZoom();
+            container.classList.remove('zoomed');
         });
 
         function applyZoom() {
+            container.style.transformOrigin = `${zoomOriginX}% ${zoomOriginY}%`;
             container.style.transform = `scale(${currentZoom})`;
             zoomDisplay.textContent = `${Math.round(currentZoom * 100)}%`;
         }
 
-        // Responsive Resize Handler
+        // Responsive Resize
         function handleResize() {
-            if (pageFlip) {
-                const wrapperWidth = container.parentElement.clientWidth - 60; // Account for padding
-                const scale = Math.min(1, wrapperWidth / (pageWidth * 2)); // Account for 2-page spread
+            if (pageFlip && currentZoom === 1) {
+                const wrapperWidth = container.parentElement.clientWidth - 40;
+                const scale = Math.min(1, wrapperWidth / (pageWidth * 2));
                 
                 if (scale < 1) {
                     container.style.transform = `scale(${scale})`;
@@ -330,7 +531,6 @@
             pageWidth = viewport.width;
             pageHeight = viewport.height;
 
-            // Create placeholder pages
             const pageElements = [];
             for (let i = 0; i < numPages; i++) {
                 const div = document.createElement('div');
@@ -342,7 +542,6 @@
                 pageElements.push(div);
             }
 
-            // Initialize PageFlip with smooth settings
             pageFlip = new St.PageFlip(container, {
                 width: pageWidth,
                 height: pageHeight,
@@ -354,16 +553,22 @@
                 showCover: true,
                 useMouseEvents: true,
                 swipeDistance: 30,
-                flippingTime: 1000, // Smooth flip animation
+                flippingTime: 1000,
                 mobileScrollSupport: true,
                 clickEventForward: false,
                 usePortrait: true,
-                maxShadowOpacity: 0.5
+                maxShadowOpacity: 0.6
             });
 
             pageFlip.loadFromHTML(pageElements);
 
-            // Lazy loading logic
+            // Play sound on flip
+            pageFlip.on('flip', () => {
+                playPageFlipSound();
+                updateVisiblePages();
+            });
+
+            // Lazy loading
             async function renderPage(index) {
                 const div = pageElements[index];
                 if (div.dataset.rendered === 'true') return;
@@ -379,10 +584,11 @@
                 const textLayerDiv = document.createElement('div');
                 textLayerDiv.className = 'textLayer';
                 
-                // Prevent page flip when selecting text
                 textLayerDiv.addEventListener('mousedown', (e) => e.stopPropagation());
                 textLayerDiv.addEventListener('touchstart', (e) => e.stopPropagation());
                 textLayerDiv.addEventListener('pointerdown', (e) => e.stopPropagation());
+                textLayerDiv.addEventListener('click', (e) => e.stopPropagation());
+                textLayerDiv.addEventListener('dblclick', (e) => e.stopPropagation());
 
                 div.innerHTML = '';
                 div.appendChild(canvas);
@@ -422,7 +628,6 @@
                 }
                 await Promise.all(promises);
 
-                // Update page indicator
                 pageIndicator.textContent = `Page ${currentIndex + 1} of ${numPages}`;
             }
 
@@ -431,11 +636,15 @@
                 updateVisiblePages();
                 handleResize();
             });
-            pageFlip.on('flip', updateVisiblePages);
 
-            // Navigation buttons
-            document.getElementById('prev').addEventListener('click', () => pageFlip.flipPrev());
-            document.getElementById('next').addEventListener('click', () => pageFlip.flipNext());
+            document.getElementById('prev').addEventListener('click', (e) => {
+                e.stopPropagation();
+                pageFlip.flipPrev();
+            });
+            document.getElementById('next').addEventListener('click', (e) => {
+                e.stopPropagation();
+                pageFlip.flipNext();
+            });
 
         }).catch(err => {
             console.error("Error loading PDF:", err);
