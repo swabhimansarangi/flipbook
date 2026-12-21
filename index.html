@@ -28,7 +28,18 @@
             justify-content: center;
             overflow: hidden;
             color: var(--text-primary);
-            user-select: none; /* Prevent accidental UI selection while dragging */
+            /* Removed user-select: none so text selection works */
+        }
+
+        /* --- CURSOR OVERRIDES (Applied to body to beat library CSS) --- */
+        body.is-pannable #flipbook-container,
+        body.is-pannable #flipbook-container * {
+            cursor: grab !important;
+        }
+
+        body.is-panning,
+        body.is-panning * {
+            cursor: grabbing !important;
         }
 
         .reader-container {
@@ -65,22 +76,6 @@
         #flipbook-container {
             position: relative;
             transform-origin: center center;
-            cursor: default;
-        }
-
-        /* FORCE CURSOR ON ALL INTERNAL ELEMENTS */
-        #flipbook-container.pannable,
-        #flipbook-container.pannable *,
-        #flipbook-container.pannable .page,
-        #flipbook-container.pannable canvas {
-            cursor: grab !important;
-        }
-
-        #flipbook-container.panning,
-        #flipbook-container.panning *,
-        #flipbook-container.panning .page,
-        #flipbook-container.panning canvas {
-            cursor: grabbing !important;
         }
 
         .page {
@@ -140,7 +135,7 @@
         .textLayer {
             position: absolute; top: 0; left: 0; right: 0; bottom: 0;
             overflow: hidden; line-height: 1.0; text-align: initial;
-            z-index: 2; user-select: text !important; cursor: default;
+            z-index: 2; user-select: text !important; cursor: text !important;
         }
 
         .textLayer > span {
@@ -411,11 +406,12 @@
             document.getElementById('zoom-in').disabled = currentZoom >= MAX_ZOOM;
             document.getElementById('zoom-out').disabled = currentZoom <= MIN_ZOOM;
 
+            // Toggle classes on BODY to override library CSS
             if (currentZoom > fitToScreenScale + 0.05) {
-                flipContainer.classList.add('pannable');
+                document.body.classList.add('is-pannable');
             } else {
-                flipContainer.classList.remove('pannable');
-                flipContainer.classList.remove('panning');
+                document.body.classList.remove('is-pannable');
+                document.body.classList.remove('is-panning');
             }
         }
 
@@ -439,7 +435,6 @@
         }
 
         // --- ROBUST POINTER DRAG LOGIC ---
-        // Using capture phase (true) to intercept before page-flip library blocks it
         flipContainer.addEventListener('pointerdown', (e) => {
             // Ignore if clicking on text, edge zones, or UI buttons
             if (e.target.closest('.textLayer') || e.target.closest('.edge-zone') || e.target.closest('button') || e.target.closest('.controls-overlay')) return;
@@ -448,12 +443,13 @@
                 isPanning = true;
                 panStartX = e.clientX - panX;
                 panStartY = e.clientY - panY;
-                flipContainer.classList.add('panning');
+                
+                // Apply grabbing class to BODY
+                document.body.classList.add('is-panning');
                 flipContainer.style.transition = 'none';
                 
-                // Lock the pointer to this element so dragging works even if mouse leaves the window
                 flipContainer.setPointerCapture(e.pointerId); 
-                e.preventDefault(); // Stop page-flip library from interfering
+                e.preventDefault(); 
             }
         }, { capture: true });
 
@@ -469,7 +465,7 @@
         flipContainer.addEventListener('pointerup', (e) => {
             if (isPanning) {
                 isPanning = false;
-                flipContainer.classList.remove('panning');
+                document.body.classList.remove('is-panning');
                 flipContainer.releasePointerCapture(e.pointerId);
                 applyTransform(false);
             }
