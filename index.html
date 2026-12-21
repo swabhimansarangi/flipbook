@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Large PDF Flipbook (Lazy Loaded)</title>
+
+    <!-- 1. PageFlip Library -->
+    <script src="https://unpkg.com/page-flip@latest/dist/js/page-flip.browser.js"></script>
+    
+    <!-- 2. PDF.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        h1 { color: #333; }
+
+        #flipbook-container {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .page {
+            background-color: white;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .page canvas { display: block; }
+
+        /* Placeholder styling for pages that haven't loaded yet */
+        .placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #999;
+            font-size: 18px;
+            background: #f9f9f9;
+            border: 1px dashed #ddd;
+        }
+
+        /* --- PDF.js Text Layer CSS --- */
+        .textLayer {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            overflow: hidden;
+            opacity: 0.25; /* Change to 0 to make completely invisible */
+            line-height: 1.0;
+        }
+
+        .textLayer > span {
+            color: transparent; 
+            position: absolute;
+            white-space: pre;
+            cursor: text;
+            transform-origin: 0% 0%;
+        }
+
+        .controls { margin-top: 20px; display: flex; gap: 10px; }
+        button {
+            padding: 10px 20px; font-size: 16px; cursor: pointer;
+            background: #007bff; color: white; border: none; border-radius: 4px;
+        }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+
+    <h1>Interactive Large PDF Flipbook</h1>
+    <p>Optimized for 300+ pages. Text is selectable and searchable (Ctrl+F).</p>
+
+    <div id="flipbook-container"></div>
+
+    <div class="controls">
+        <button id="prev">Previous Page</button>
+        <button id="next">Next Page</button>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        const pdfUrl = 'document.pdf'; // Change to your PDF filename
+        const container = document.getElementById('flipbook-container');
+        let pageFlip;
+        let pdfDoc = null;
+        let pageWidth = 0;
+        let pageHeight = 0;
+        const BUFFER = 2; // Render 2 pages ahead and behind the current page
+
+        // 1. Load PDF and get dimensions
+        pdfjsLib.getDocument(pdfUrl).promise.then(async (pdf) => {
+            pdfDoc = pdf;
+            const numPages = pdf.numPages;
+            console.log(`Loaded PDF with ${numPages} pages.`);
+
+            // Get dimensions from the first page to set fixed book size
+            const firstPage = await pdf.getPage(1);
+            const scale = 1.5; // Adjust scale for resolution/size
+            const viewport = firstPage.getViewport({ scale });
+            pageWidth = viewport.width;
+            pageHeight = viewport.height;
+
+            // 2. Create empty "placeholder" divs for all pages
+            const pageElements = [];
+            for (let i = 0; i < numPages; i++) {
+                const div = document.createElement('div');
+                div.className = 'page';
+                div.style.width = `${pageWidth}px`;
+                div.style.height = `${pageHeight}px`;
+                div.dataset.pageIndex = i;
+                div.innerHTML = `<div class="placeholder">Page ${i + 1}</div>`;
+                pageElements.push(div);
+            }
+
+            // 3. Initialize PageFlip with the empty placeholders
+            pageFlip = new St.PageFlip(container, {
+                width: pageWidth,
+                height: pageHeight,
+                size: "stretch",
+                minWidth: 300, maxWidth: 800,
+                minHeight: 400, maxHeight: 1000,
+                showCover: true,
+                useMouseEvents: true,
+                swipeDistance: 30,
+                flippingTime: 800
+            });
+
+            pageFlip.loadFromHTML(pageElements);
+
+            // 4. Define the Lazy Loading Logic
+            async function renderPage(index) {
+                const div = pageElements[index];
+                if (div.dataset.rendered === 'true') return; // Already rendered
+
+                const page = await pdfDoc.getPage(index + 1); // PDF pages are 1-indexed
+                const viewport = page.getViewport({ scale });
+
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+
+                const textLayerDiv = document.createElement('div');
+                textLayerDiv.className = 'textLayer';
+
+                div.innerHTML = ''; // Clear placeholder
+                div.appendChild(canvas);
+                div.appendChild(textLayerDiv);
+
+                // Render visual PDF
+                await page.render({ canvasContext: context, viewport }).promise;
+
+                // Render selectable text layer
+                const textContent = await page.getTextContent();
+                const textLayer = new pdfjsLib.TextLayer({
+                    textContentSource: textContent,
+                    container: textLayerDiv,
+                    viewport: viewport,
+                    textDivs: []
+                });
+                await textLayer.render();
+
+                div.dataset.rendered = 'true';
+            }
+
+            function clearPage(index) {
+                const div = pageElements[index];
+                if (div.dataset.rendered === 'true') {
+                    // Destroy canvas and text to free up RAM
+                    div.innerHTML = `<div class="placeholder">Page ${index + 1}</div>`;
+                    div.dataset.rendered = 'false';
+                }
+            }
+
+            async function updateVisiblePages() {
+                const currentIndex = pageFlip.getCurrentPageIndex();
+                const promises = [];
+                
+                for (let i = 0; i < numPages; i++) {
+                    if (Math.abs(i - currentIndex) <= BUFFER) {
+                        promises.push(renderPage(i)); // Render nearby pages
+                    } else {
+                        clearPage(i); // Destroy distant pages to save memory
+                    }
+                }
+                await Promise.all(promises);
+            }
+
+            // 5. Hook into PageFlip events to trigger lazy loading
+            pageFlip.on('init', updateVisiblePages);
+            pageFlip.on('flip', updateVisiblePages);
+            
+            // Setup navigation buttons
+            document.getElementById('prev').addEventListener('click', () => pageFlip.flipPrev());
+            document.getElementById('next').addEventListener('click', () => pageFlip.flipNext());
+
+        }).catch(err => {
+            console.error("Error loading PDF:", err);
+            container.innerHTML = "<p style='color:red;'>Error loading PDF. Ensure it's named 'document.pdf' and you are running this on a local server.</p>";
+        });
+    </script>
+</body>
+</html>
