@@ -52,22 +52,30 @@
             border: 1px dashed #ddd;
         }
 
-        /* --- PDF.js Text Layer CSS --- */
-        .textLayer {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            overflow: hidden;
-            opacity: 0.25; /* Change to 0 to make completely invisible */
-            line-height: 1.0;
-        }
+        /* --- UPDATED PDF.js Text Layer CSS --- */
+.textLayer {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    overflow: hidden;
+    line-height: 1.0;
+    text-align: initial;
+    z-index: 2; /* Forces it above the canvas */
+    user-select: text !important; /* Overrides flipbook library if it blocks selection */
+}
 
-        .textLayer > span {
-            color: transparent; 
-            position: absolute;
-            white-space: pre;
-            cursor: text;
-            transform-origin: 0% 0%;
-        }
+.textLayer > span {
+    color: transparent; 
+    position: absolute;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+    pointer-events: auto; /* Ensures mouse clicks register on the text */
+}
+
+/* Makes the blue highlight visible when you select text */
+.textLayer ::selection {
+    background: rgba(0, 120, 255, 0.3); 
+}
 
         .controls { margin-top: 20px; display: flex; gap: 10px; }
         button {
