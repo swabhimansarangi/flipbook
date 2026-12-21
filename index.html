@@ -116,7 +116,6 @@
             background: linear-gradient(135deg, #fefef9 0%, #f5f5f0 100%);
         }
 
-        /* Edge Click Zones */
         .edge-zone {
             position: absolute;
             top: 0;
@@ -169,7 +168,6 @@
             transform: translateX(5px);
         }
 
-        /* Text Layer - cursor only changes when over text */
         .textLayer {
             position: absolute;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -198,7 +196,6 @@
             background: rgba(232, 168, 124, 0.3);
         }
 
-        /* Auto-Hiding Controls */
         .controls-overlay {
             position: absolute;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -257,7 +254,6 @@
             transform: scale(1.05);
         }
 
-        /* Zoom Controls */
         .zoom-controls {
             display: flex;
             gap: 8px;
@@ -493,7 +489,7 @@
                         <button class="zoom-btn" id="zoom-out" title="Zoom Out">−</button>
                         <span class="zoom-level" id="zoom-level">100%</span>
                         <button class="zoom-btn" id="zoom-in" title="Zoom In">+</button>
-                        <button class="zoom-btn" id="zoom-reset" title="Reset Zoom">⟲</button>
+                        <button class="zoom-btn" id="zoom-fit" title="Fit to Screen">⊡</button>
                     </div>
                     <button class="icon-btn" id="sound-toggle" title="Toggle Sound">🔊</button>
                     <button class="icon-btn" id="fullscreen-btn" title="Fullscreen">⛶</button>
@@ -527,7 +523,6 @@
         <p class="loading-text">Preparing your reading experience...</p>
     </div>
 
-    <!-- Real Page Turn Sound (loaded from CDN) -->
     <audio id="page-sound" preload="auto">
         <source src="https://assets.mixkit.co/active_storage/sfx/2128/2128-preview.mp3" type="audio/mpeg">
     </audio>
@@ -552,22 +547,19 @@
         let soundEnabled = true;
         let controlsTimeout;
         let currentZoom = 1;
-        let baseScale = 1;
+        let fitToScreenScale = 1;
         const ZOOM_STEP = 0.15;
-        const MIN_ZOOM = 0.5;
-        const MAX_ZOOM = 3;
+        const MIN_ZOOM = 0.25;
+        const MAX_ZOOM = 4;
         const BUFFER = 2;
 
-        // Real page turn sound
         function playPageFlipSound() {
             if (!soundEnabled) return;
             
-            // Try to play the real sound
             if (pageSound.readyState >= 2) {
                 pageSound.currentTime = 0;
                 pageSound.volume = 0.5;
                 pageSound.play().catch(() => {
-                    // Fallback to synthesized sound if real sound fails
                     playSynthesizedSound();
                 });
             } else {
@@ -575,7 +567,6 @@
             }
         }
 
-        // Fallback synthesized sound (very realistic)
         let audioContext = null;
         let flipSoundBuffer = null;
 
@@ -593,23 +584,13 @@
                 
                 for (let i = 0; i < buffer.length; i++) {
                     const t = i / sampleRate;
-                    
-                    // Layer 1: Initial paper snap (sharp transient)
                     const snap = (Math.random() * 2 - 1);
                     const snapEnv = Math.exp(-t * 120) * 0.5;
-                    
-                    // Layer 2: Paper rustling (mid-frequency noise)
                     const rustle = (Math.random() * 2 - 1);
                     const rustleEnv = (Math.exp(-t * 6) - Math.exp(-t * 30)) * 0.35;
-                    
-                    // Layer 3: Low-frequency thud (paper hitting)
                     const thud = Math.sin(2 * Math.PI * 60 * t) * Math.exp(-t * 25) * 0.25;
-                    
-                    // Layer 4: High-frequency flutter (paper texture)
                     const flutter = (Math.random() * 2 - 1);
                     const flutterEnv = Math.exp(-t * 15) * 0.15;
-                    
-                    // Combine with stereo variation
                     const stereoOffset = channel === 0 ? 0.03 : -0.03;
                     data[i] = (snap * snapEnv + rustle * rustleEnv + thud + flutter * flutterEnv) * (1 + stereoOffset);
                 }
@@ -637,7 +618,6 @@
             source.start();
         }
 
-        // Auto-Hide Controls
         function showControls() {
             controls.classList.add('visible');
             clearTimeout(controlsTimeout);
@@ -650,7 +630,7 @@
         document.addEventListener('touchstart', showControls);
         showControls();
 
-        // Zoom with mouse wheel
+        // Mouse wheel zoom
         flipContainer.addEventListener('wheel', (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -664,10 +644,13 @@
             }
         }, { passive: false });
 
-        // Zoom Controls
         function applyZoom() {
-            flipContainer.style.transform = `scale(${baseScale * currentZoom})`;
-            zoomDisplay.textContent = `${Math.round(currentZoom * 100)}%`;
+            // Apply zoom directly (no baseScale multiplication)
+            flipContainer.style.transform = `scale(${currentZoom})`;
+            
+            // Display zoom percentage relative to actual PDF size
+            const displayPercent = Math.round((currentZoom / fitToScreenScale) * 100);
+            zoomDisplay.textContent = `${displayPercent}%`;
             
             document.getElementById('zoom-in').disabled = currentZoom >= MAX_ZOOM;
             document.getElementById('zoom-out').disabled = currentZoom <= MIN_ZOOM;
@@ -691,13 +674,12 @@
             }
         });
 
-        document.getElementById('zoom-reset').addEventListener('click', (e) => {
+        document.getElementById('zoom-fit').addEventListener('click', (e) => {
             e.stopPropagation();
-            currentZoom = 1;
+            currentZoom = fitToScreenScale;
             applyZoom();
         });
 
-        // Edge Click Navigation
         document.getElementById('edge-left').addEventListener('click', (e) => {
             e.stopPropagation();
             pageFlip.flipPrev();
@@ -708,14 +690,12 @@
             pageFlip.flipNext();
         });
 
-        // Sound Toggle
         document.getElementById('sound-toggle').addEventListener('click', (e) => {
             e.stopPropagation();
             soundEnabled = !soundEnabled;
             e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
         });
 
-        // Fullscreen
         document.getElementById('fullscreen-btn').addEventListener('click', (e) => {
             e.stopPropagation();
             if (!document.fullscreenElement) {
@@ -727,7 +707,6 @@
             }
         });
 
-        // Keyboard Navigation
         document.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowLeft') pageFlip.flipPrev();
             if (e.key === 'ArrowRight') pageFlip.flipNext();
@@ -740,27 +719,23 @@
                 applyZoom();
             }
             if (e.key === '0') {
-                currentZoom = 1;
+                currentZoom = fitToScreenScale;
                 applyZoom();
             }
         });
 
-        // Fit to Screen
-        function handleResize() {
-            if (pageFlip) {
-                const maxWidth = window.innerWidth * 0.9;
-                const maxHeight = window.innerHeight * 0.85;
-                const bookWidth = pageWidth * 2;
-                const bookHeight = pageHeight;
-                
-                baseScale = Math.min(1, maxWidth / bookWidth, maxHeight / bookHeight);
-                applyZoom();
-            }
+        function calculateFitToScreen() {
+            const maxWidth = window.innerWidth * 0.9;
+            const maxHeight = window.innerHeight * 0.85;
+            const bookWidth = pageWidth * 2;
+            const bookHeight = pageHeight;
+            
+            fitToScreenScale = Math.min(1, maxWidth / bookWidth, maxHeight / bookHeight);
         }
 
         function positionEdgeZones() {
-            const scaledWidth = pageWidth * 2 * baseScale * currentZoom;
-            const scaledHeight = pageHeight * baseScale * currentZoom;
+            const scaledWidth = pageWidth * 2 * currentZoom;
+            const scaledHeight = pageHeight * currentZoom;
             
             const edgeLeft = document.getElementById('edge-left');
             const edgeRight = document.getElementById('edge-right');
@@ -778,9 +753,14 @@
             edgeRight.style.width = `${scaledWidth * 0.15}px`;
         }
 
-        window.addEventListener('resize', handleResize);
+        window.addEventListener('resize', () => {
+            if (pageFlip) {
+                calculateFitToScreen();
+                // Keep current zoom level, just recalculate fit-to-screen for reference
+                applyZoom();
+            }
+        });
 
-        // Load PDF
         pdfjsLib.getDocument(pdfUrl).promise.then(async (pdf) => {
             pdfDoc = pdf;
             const numPages = pdf.numPages;
@@ -904,7 +884,11 @@
                 loading.classList.add('hidden');
                 updateVisiblePages();
                 updateProgress();
-                handleResize();
+                
+                // Calculate fit-to-screen and set initial zoom
+                calculateFitToScreen();
+                currentZoom = fitToScreenScale;
+                applyZoom();
             });
 
             document.getElementById('prev').addEventListener('click', (e) => {
