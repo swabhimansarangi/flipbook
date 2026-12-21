@@ -3,30 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Premium Reader</title>
+    <title>FlipBook PDF Viewer</title>
 
     <script src="https://unpkg.com/page-flip@latest/dist/js/page-flip.browser.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
 
     <style>
-        :root {
-            --bg: #09090b;
-            --surface: rgba(24, 24, 27, 0.6);
-            --surface-hover: rgba(39, 39, 42, 0.8);
-            --border: rgba(255, 255, 255, 0.08);
-            --text-primary: #fafafa;
-            --text-secondary: #a1a1aa;
-            --accent: #ffffff;
-            --shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
-        }
-
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: var(--bg);
-            color: var(--text-primary);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #2c2c2c;
             height: 100vh;
             overflow: hidden;
             display: flex;
@@ -34,240 +21,411 @@
             user-select: none;
         }
 
-        /* --- CURSOR SYSTEM --- */
-        body.is-pannable { cursor: grab !important; }
-        body.is-panning { cursor: grabbing !important; }
-        #flipbook-container, #flipbook-container * { cursor: inherit !important; }
-        #flipbook-container .textLayer, #flipbook-container .textLayer * { cursor: text !important; }
-        button, .interactive { cursor: pointer !important; }
-
-        /* --- LAYOUT --- */
-        .app-container {
-            position: relative;
-            width: 100%;
-            height: 100%;
+        /* --- TOP TOOLBAR --- */
+        .top-toolbar {
+            background: linear-gradient(to bottom, #4a4a4a, #3a3a3a);
+            border-bottom: 1px solid #222;
+            padding: 8px 16px;
             display: flex;
             align-items: center;
-            justify-content: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            z-index: 100;
         }
 
-        .book-stage {
-            position: relative;
-            width: 100%;
-            height: 100%;
+        .toolbar-left, .toolbar-center, .toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .toolbar-center { gap: 8px; }
+
+        .tool-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: #e0e0e0;
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
             display: flex;
             align-items: center;
             justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.2s;
+        }
+
+        .tool-btn:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: rgba(255,255,255,0.2);
+            color: #fff;
+        }
+
+        .tool-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .tool-btn:disabled:hover {
+            background: transparent;
+            border-color: transparent;
+            color: #e0e0e0;
+        }
+
+        .tool-btn.active {
+            background: rgba(255,255,255,0.15);
+            border-color: rgba(255,255,255,0.3);
+        }
+
+        .page-nav {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0,0,0,0.2);
+            padding: 4px 12px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .page-input {
+            width: 50px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 3px;
+            text-align: center;
+            font-size: 13px;
+        }
+
+        .page-input:focus {
+            outline: none;
+            border-color: rgba(255,255,255,0.4);
+            background: rgba(255,255,255,0.15);
+        }
+
+        .page-total {
+            color: #aaa;
+            font-size: 13px;
+        }
+
+        .zoom-control {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(0,0,0,0.2);
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .zoom-level {
+            color: #fff;
+            font-size: 13px;
+            min-width: 45px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .divider {
+            width: 1px;
+            height: 24px;
+            background: rgba(255,255,255,0.15);
+            margin: 0 4px;
+        }
+
+        /* --- MAIN CONTENT --- */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* --- THUMBNAIL SIDEBAR --- */
+        .sidebar {
+            width: 200px;
+            background: #1e1e1e;
+            border-right: 1px solid #333;
+            overflow-y: auto;
+            padding: 12px;
+            transition: width 0.3s ease, padding 0.3s ease;
+        }
+
+        .sidebar.collapsed {
+            width: 0;
+            padding: 0;
+            overflow: hidden;
+            border-right: none;
+        }
+
+        .sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar::-webkit-scrollbar-track {
+            background: #1a1a1a;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #555;
+            border-radius: 3px;
+        }
+
+        .thumbnail {
+            width: 100%;
+            margin-bottom: 12px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            border-radius: 4px;
+            overflow: hidden;
+            transition: all 0.2s;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .thumbnail:hover {
+            border-color: rgba(255,255,255,0.3);
+            transform: scale(1.02);
+        }
+
+        .thumbnail.active {
+            border-color: #4a9eff;
+            box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.3);
+        }
+
+        .thumbnail canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .thumbnail-label {
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+            text-align: center;
+            padding: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        /* --- FLIPBOOK AREA --- */
+        .flipbook-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #2c2c2c;
+            position: relative;
             overflow: hidden;
         }
 
         #flipbook-container {
             position: relative;
             transform-origin: center center;
-            filter: drop-shadow(var(--shadow));
+            filter: drop-shadow(0 10px 40px rgba(0,0,0,0.5));
         }
 
         .page {
             background-color: #ffffff;
-            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.03);
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.05);
         }
 
         .page canvas { display: block; }
+
         .placeholder {
-            display: flex; align-items: center; justify-content: center;
-            height: 100%; color: #e4e4e7; font-size: 14px; font-weight: 300;
-            background: #fafafa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #ccc;
+            font-size: 14px;
+            background: #f5f5f5;
         }
 
-        /* --- EDGE ZONES (Invisible until hover) --- */
         .edge-zone {
-            position: absolute; top: 0; bottom: 0; width: 12%;
-            z-index: 10; display: flex; align-items: center;
-            transition: background 0.3s ease;
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 15%;
+            z-index: 10;
+            cursor: pointer;
         }
-        .edge-zone.left { left: 0; justify-content: flex-start; padding-left: 20px; }
-        .edge-zone.right { right: 0; justify-content: flex-end; padding-right: 20px; }
-        .edge-zone:hover { background: linear-gradient(to right, rgba(255,255,255,0.02), transparent); }
-        .edge-zone.right:hover { background: linear-gradient(to left, rgba(255,255,255,0.02), transparent); }
-        
-        .edge-icon {
-            opacity: 0; color: var(--text-secondary); font-size: 24px; font-weight: 300;
-            transition: opacity 0.3s ease, transform 0.3s ease;
-        }
-        .edge-zone:hover .edge-icon { opacity: 1; }
-        .edge-zone.left:hover .edge-icon { transform: translateX(-4px); }
-        .edge-zone.right:hover .edge-icon { transform: translateX(4px); }
+
+        .edge-zone.left { left: 0; }
+        .edge-zone.right { right: 0; }
 
         /* --- TEXT LAYER --- */
         .textLayer {
-            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-            overflow: hidden; line-height: 1.0; text-align: initial;
-            z-index: 2; user-select: text !important;
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            overflow: hidden;
+            line-height: 1.0;
+            z-index: 2;
+            user-select: text !important;
         }
+
         .textLayer > span {
-            color: transparent; position: absolute; white-space: pre;
-            transform-origin: 0% 0%; pointer-events: auto;
-        }
-        .textLayer ::selection { background: rgba(0, 0, 0, 0.15); }
-
-        /* --- UI CONTROLS --- */
-        .ui-layer {
-            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-            pointer-events: none; z-index: 100;
-            opacity: 0; transition: opacity 0.4s ease;
-        }
-        .ui-layer.visible { opacity: 1; }
-        .ui-layer > * { pointer-events: auto; }
-
-        /* Top Bar */
-        .top-bar {
-            position: absolute; top: 24px; left: 50%; transform: translateX(-50%);
-            display: flex; align-items: center; gap: 16px;
-            background: var(--surface); backdrop-filter: blur(16px);
-            border: 1px solid var(--border); border-radius: 12px;
-            padding: 8px 16px;
+            color: transparent;
+            position: absolute;
+            white-space: pre;
+            pointer-events: auto;
         }
 
-        .doc-title {
-            font-size: 13px; font-weight: 500; color: var(--text-secondary);
-            padding-right: 16px; border-right: 1px solid var(--border);
-            white-space: nowrap;
+        .textLayer ::selection {
+            background: rgba(74, 158, 255, 0.3);
         }
 
-        .control-group { display: flex; align-items: center; gap: 4px; }
-
-        .btn {
-            background: transparent; border: none; color: var(--text-secondary);
-            width: 32px; height: 32px; border-radius: 8px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 16px; transition: all 0.2s ease;
-        }
-        .btn:hover { background: var(--surface-hover); color: var(--text-primary); }
-        .btn:disabled { opacity: 0.3; cursor: not-allowed; }
-        .btn:disabled:hover { background: transparent; color: var(--text-secondary); }
-
-        .zoom-display {
-            font-size: 12px; font-weight: 500; color: var(--text-primary);
-            min-width: 40px; text-align: center; font-variant-numeric: tabular-nums;
-        }
-
-        /* Bottom Bar */
+        /* --- BOTTOM BAR --- */
         .bottom-bar {
-            position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%);
-            display: flex; align-items: center; gap: 20px;
-            background: var(--surface); backdrop-filter: blur(16px);
-            border: 1px solid var(--border); border-radius: 16px;
+            background: linear-gradient(to bottom, #3a3a3a, #4a4a4a);
+            border-top: 1px solid #222;
             padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 -2px 8px rgba(0,0,0,0.3);
+            z-index: 100;
         }
 
-        .nav-btn {
-            background: transparent; border: none; color: var(--text-secondary);
-            font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px;
-            transition: color 0.2s ease;
-        }
-        .nav-btn:hover { color: var(--text-primary); }
-        .nav-btn svg { width: 16px; height: 16px; }
-
-        .progress-wrapper {
-            display: flex; align-items: center; gap: 12px;
-            padding: 0 16px; border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+        .progress-slider {
+            flex: 1;
+            height: 6px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 3px;
+            overflow: hidden;
+            cursor: pointer;
+            position: relative;
         }
 
-        .progress-track {
-            width: 120px; height: 3px; background: rgba(255,255,255,0.1);
-            border-radius: 2px; overflow: hidden; cursor: pointer;
-        }
         .progress-fill {
-            height: 100%; background: var(--accent); width: 0%;
+            height: 100%;
+            background: linear-gradient(to right, #4a9eff, #6ab0ff);
+            border-radius: 3px;
             transition: width 0.3s ease;
+            width: 0%;
         }
 
-        .page-info {
-            font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
-            min-width: 80px; text-align: right;
+        .progress-slider:hover {
+            height: 8px;
+        }
+
+        .bottom-info {
+            color: #ccc;
+            font-size: 13px;
+            min-width: 100px;
+            text-align: right;
         }
 
         /* --- LOADING --- */
         .loader {
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            background: var(--bg); display: flex; flex-direction: column;
-            align-items: center; justify-content: center; z-index: 9999;
-            transition: opacity 0.6s ease;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #2c2c2c;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.5s;
         }
-        .loader.hidden { opacity: 0; pointer-events: none; }
-        
+
+        .loader.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
         .spinner {
-            width: 32px; height: 32px; border: 2px solid rgba(255,255,255,0.1);
-            border-top-color: var(--text-primary); border-radius: 50%;
-            animation: spin 0.8s linear infinite; margin-bottom: 16px;
+            width: 48px;
+            height: 48px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top-color: #4a9eff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 16px;
         }
+
         @keyframes spin { to { transform: rotate(360deg); } }
-        
-        .loader-text { font-size: 13px; color: var(--text-secondary); font-weight: 400; }
+
+        .loader-text {
+            color: #aaa;
+            font-size: 14px;
+        }
+
+        /* --- CURSOR --- */
+        body.is-pannable { cursor: grab !important; }
+        body.is-panning { cursor: grabbing !important; }
+        #flipbook-container, #flipbook-container * { cursor: inherit !important; }
+        #flipbook-container .textLayer, #flipbook-container .textLayer * { cursor: text !important; }
+        button, .tool-btn, .thumbnail, .edge-zone { cursor: pointer !important; }
 
         /* --- RESPONSIVE --- */
         @media (max-width: 768px) {
-            .top-bar { top: 16px; padding: 6px 12px; gap: 8px; }
-            .doc-title { display: none; }
-            .bottom-bar { bottom: 24px; padding: 10px 16px; gap: 12px; }
-            .progress-track { width: 80px; }
-            .edge-zone { width: 20%; }
+            .sidebar { width: 150px; }
+            .toolbar-center { display: none; }
+            .bottom-bar { padding: 8px 16px; }
         }
     </style>
 </head>
 <body>
 
-    <div class="app-container">
-        <div class="book-stage" id="book-stage">
-            <div id="flipbook-container">
-                <div class="edge-zone left interactive" id="edge-left">
-                    <span class="edge-icon">‹</span>
-                </div>
-                <div class="edge-zone right interactive" id="edge-right">
-                    <span class="edge-icon">›</span>
-                </div>
+    <!-- TOP TOOLBAR -->
+    <div class="top-toolbar">
+        <div class="toolbar-left">
+            <button class="tool-btn" id="btn-first" title="First Page">⏮</button>
+            <button class="tool-btn" id="btn-prev" title="Previous Page">◀</button>
+            <div class="page-nav">
+                <input type="number" class="page-input" id="page-input" value="1" min="1">
+                <span class="page-total">/ <span id="total-pages">1</span></span>
+            </div>
+            <button class="tool-btn" id="btn-next" title="Next Page">▶</button>
+            <button class="tool-btn" id="btn-last" title="Last Page">⏭</button>
+        </div>
+
+        <div class="toolbar-center">
+            <div class="zoom-control">
+                <button class="tool-btn" id="btn-zoom-out" title="Zoom Out">−</button>
+                <span class="zoom-level" id="zoom-level">100%</span>
+                <button class="tool-btn" id="btn-zoom-in" title="Zoom In">+</button>
+                <button class="tool-btn" id="btn-zoom-fit" title="Fit to Screen">⊡</button>
             </div>
         </div>
 
-        <div class="ui-layer" id="ui-layer">
-            <div class="top-bar">
-                <div class="doc-title">Document</div>
-                <div class="control-group">
-                    <button class="btn" id="zoom-out">−</button>
-                    <span class="zoom-display" id="zoom-level">100%</span>
-                    <button class="btn" id="zoom-in">+</button>
-                    <button class="btn" id="zoom-fit" title="Fit to Screen">⊡</button>
-                </div>
-                <div class="control-group" style="margin-left: 8px;">
-                    <button class="btn" id="sound-toggle">🔊</button>
-                    <button class="btn" id="fullscreen-btn">⛶</button>
-                </div>
-            </div>
+        <div class="toolbar-right">
+            <button class="tool-btn" id="btn-thumbnails" title="Toggle Thumbnails">🖼</button>
+            <button class="tool-btn" id="btn-sound" title="Toggle Sound">🔊</button>
+            <button class="tool-btn" id="btn-autoplay" title="Autoplay">▶️</button>
+            <div class="divider"></div>
+            <button class="tool-btn" id="btn-fullscreen" title="Fullscreen">⛶</button>
+        </div>
+    </div>
 
-            <div class="bottom-bar">
-                <button class="nav-btn" id="prev">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                    Previous
-                </button>
-                
-                <div class="progress-wrapper">
-                    <div class="progress-track" id="progress-track">
-                        <div class="progress-fill" id="progress-fill"></div>
-                    </div>
-                    <div class="page-info" id="page-info">Page 1 of 1</div>
-                </div>
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+        <!-- THUMBNAIL SIDEBAR -->
+        <div class="sidebar" id="sidebar"></div>
 
-                <button class="nav-btn" id="next">
-                    Next
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
+        <!-- FLIPBOOK AREA -->
+        <div class="flipbook-area" id="flipbook-area">
+            <div id="flipbook-container">
+                <div class="edge-zone left" id="edge-left"></div>
+                <div class="edge-zone right" id="edge-right"></div>
             </div>
         </div>
     </div>
 
+    <!-- BOTTOM BAR -->
+    <div class="bottom-bar">
+        <div class="progress-slider" id="progress-slider">
+            <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="bottom-info" id="bottom-info">Page 1 of 1</div>
+    </div>
+
+    <!-- LOADING -->
     <div class="loader" id="loader">
         <div class="spinner"></div>
-        <div class="loader-text">Preparing document...</div>
+        <div class="loader-text">Loading document...</div>
     </div>
 
     <script>
@@ -275,18 +433,20 @@
 
         const pdfUrl = 'document.pdf';
         const flipContainer = document.getElementById('flipbook-container');
+        const sidebar = document.getElementById('sidebar');
         const loader = document.getElementById('loader');
-        const uiLayer = document.getElementById('ui-layer');
         const progressFill = document.getElementById('progress-fill');
-        const pageInfo = document.getElementById('page-info');
+        const bottomInfo = document.getElementById('bottom-info');
         const zoomDisplay = document.getElementById('zoom-level');
+        const pageInput = document.getElementById('page-input');
+        const totalPagesSpan = document.getElementById('total-pages');
 
         let pageFlip, pdfDoc, pageWidth, pageHeight;
-        let soundEnabled = true, uiTimeout;
+        let soundEnabled = true, autoplayEnabled = false, autoplayInterval;
         let currentZoom = 1, fitToScreenScale = 1;
         let isPanning = false, panStartX = 0, panStartY = 0, panX = 0, panY = 0;
-
         const ZOOM_STEP = 0.15, MIN_ZOOM = 0.25, MAX_ZOOM = 4, BUFFER = 2;
+
         let audioContext, flipSoundBuffer;
 
         // --- SOUND ---
@@ -314,24 +474,13 @@
             source.start();
         }
 
-        // --- UI VISIBILITY ---
-        function showUI() {
-            uiLayer.classList.add('visible');
-            clearTimeout(uiTimeout);
-            uiTimeout = setTimeout(() => uiLayer.classList.remove('visible'), 3000);
-        }
-        document.addEventListener('mousemove', showUI);
-        document.addEventListener('touchstart', showUI);
-        showUI();
-
-        // --- TRANSFORM & PAN ---
+        // --- TRANSFORM ---
         function applyTransform(animate = false) {
-            flipContainer.style.transition = animate ? 'transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)' : 'none';
+            flipContainer.style.transition = animate ? 'transform 0.3s ease' : 'none';
             flipContainer.style.transform = `translate(${panX}px, ${panY}px) scale(${currentZoom})`;
-            
             zoomDisplay.textContent = `${Math.round((currentZoom / fitToScreenScale) * 100)}%`;
-            document.getElementById('zoom-in').disabled = currentZoom >= MAX_ZOOM;
-            document.getElementById('zoom-out').disabled = currentZoom <= MIN_ZOOM;
+            document.getElementById('btn-zoom-in').disabled = currentZoom >= MAX_ZOOM;
+            document.getElementById('btn-zoom-out').disabled = currentZoom <= MIN_ZOOM;
 
             if (currentZoom > fitToScreenScale + 0.05) {
                 document.body.classList.add('is-pannable');
@@ -341,19 +490,17 @@
         }
 
         function clampPan() {
-            const vw = window.innerWidth, vh = window.innerHeight;
+            const vw = window.innerWidth, vh = window.innerHeight - 120;
             const cw = pageWidth * 2 * currentZoom, ch = pageHeight * currentZoom;
-            
             if (cw <= vw) panX = 0;
             else panX = Math.max(-(cw - vw)/2, Math.min((cw - vw)/2, panX));
-            
             if (ch <= vh) panY = 0;
             else panY = Math.max(-(ch - vh)/2, Math.min((ch - vh)/2, panY));
         }
 
         // --- POINTER EVENTS ---
         flipContainer.addEventListener('pointerdown', (e) => {
-            if (e.target.closest('.textLayer') || e.target.closest('.interactive') || e.target.closest('button')) return;
+            if (e.target.closest('.textLayer') || e.target.closest('.edge-zone') || e.target.closest('button')) return;
             if (currentZoom > fitToScreenScale + 0.05) {
                 isPanning = true;
                 panStartX = e.clientX - panX;
@@ -394,29 +541,59 @@
             }
         }, { passive: false });
 
-        // --- CONTROLS ---
-        document.getElementById('zoom-in').onclick = (e) => { e.stopPropagation(); currentZoom = Math.min(MAX_ZOOM, currentZoom + ZOOM_STEP); applyTransform(true); };
-        document.getElementById('zoom-out').onclick = (e) => { e.stopPropagation(); currentZoom = Math.max(MIN_ZOOM, currentZoom - ZOOM_STEP); applyTransform(true); };
-        document.getElementById('zoom-fit').onclick = (e) => { e.stopPropagation(); currentZoom = fitToScreenScale; panX = 0; panY = 0; applyTransform(true); };
-        
-        document.getElementById('edge-left').onclick = (e) => { e.stopPropagation(); pageFlip.flipPrev(); };
-        document.getElementById('edge-right').onclick = (e) => { e.stopPropagation(); pageFlip.flipNext(); };
-        
-        document.getElementById('prev').onclick = (e) => { e.stopPropagation(); pageFlip.flipPrev(); };
-        document.getElementById('next').onclick = (e) => { e.stopPropagation(); pageFlip.flipNext(); };
+        // --- TOOLBAR BUTTONS ---
+        document.getElementById('btn-first').onclick = () => pageFlip.flip(0);
+        document.getElementById('btn-prev').onclick = () => pageFlip.flipPrev();
+        document.getElementById('btn-next').onclick = () => pageFlip.flipNext();
+        document.getElementById('btn-last').onclick = () => pageFlip.flip(pdfDoc.numPages - 1);
 
-        document.getElementById('sound-toggle').onclick = (e) => {
-            e.stopPropagation(); soundEnabled = !soundEnabled;
-            e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
+        document.getElementById('btn-zoom-in').onclick = () => {
+            currentZoom = Math.min(MAX_ZOOM, currentZoom + ZOOM_STEP);
+            applyTransform(true);
+        };
+        document.getElementById('btn-zoom-out').onclick = () => {
+            currentZoom = Math.max(MIN_ZOOM, currentZoom - ZOOM_STEP);
+            applyTransform(true);
+        };
+        document.getElementById('btn-zoom-fit').onclick = () => {
+            currentZoom = fitToScreenScale; panX = 0; panY = 0;
+            applyTransform(true);
         };
 
-        document.getElementById('fullscreen-btn').onclick = (e) => {
-            e.stopPropagation();
+        document.getElementById('btn-thumbnails').onclick = () => {
+            sidebar.classList.toggle('collapsed');
+            document.getElementById('btn-thumbnails').classList.toggle('active');
+        };
+
+        document.getElementById('btn-sound').onclick = () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+        };
+
+        document.getElementById('btn-autoplay').onclick = () => {
+            autoplayEnabled = !autoplayEnabled;
+            document.getElementById('btn-autoplay').classList.toggle('active');
+            if (autoplayEnabled) {
+                autoplayInterval = setInterval(() => pageFlip.flipNext(), 3000);
+            } else {
+                clearInterval(autoplayInterval);
+            }
+        };
+
+        document.getElementById('btn-fullscreen').onclick = () => {
             if (!document.fullscreenElement) document.documentElement.requestFullscreen();
             else document.exitFullscreen();
         };
 
-        document.getElementById('progress-track').onclick = (e) => {
+        document.getElementById('edge-left').onclick = () => pageFlip.flipPrev();
+        document.getElementById('edge-right').onclick = () => pageFlip.flipNext();
+
+        pageInput.addEventListener('change', () => {
+            const page = parseInt(pageInput.value) - 1;
+            if (page >= 0 && page < pdfDoc.numPages) pageFlip.flip(page);
+        });
+
+        document.getElementById('progress-slider').onclick = (e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const pct = (e.clientX - rect.left) / rect.width;
             pageFlip.flip(Math.floor(pct * pdfDoc.numPages));
@@ -425,6 +602,8 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowLeft') pageFlip.flipPrev();
             if (e.key === 'ArrowRight') pageFlip.flipNext();
+            if (e.key === 'Home') pageFlip.flip(0);
+            if (e.key === 'End') pageFlip.flip(pdfDoc.numPages - 1);
             if (e.key === '+' || e.key === '=') { currentZoom = Math.min(MAX_ZOOM, currentZoom + ZOOM_STEP); applyTransform(true); }
             if (e.key === '-' || e.key === '_') { currentZoom = Math.max(MIN_ZOOM, currentZoom - ZOOM_STEP); applyTransform(true); }
             if (e.key === '0') { currentZoom = fitToScreenScale; panX = 0; panY = 0; applyTransform(true); }
@@ -435,7 +614,7 @@
         });
 
         function calculateFit() {
-            const maxW = window.innerWidth * 0.85, maxH = window.innerHeight * 0.8;
+            const maxW = window.innerWidth * 0.85, maxH = (window.innerHeight - 120) * 0.9;
             fitToScreenScale = Math.min(1, maxW / (pageWidth * 2), maxH / pageHeight);
         }
 
@@ -443,6 +622,8 @@
         pdfjsLib.getDocument(pdfUrl).promise.then(async (pdf) => {
             pdfDoc = pdf;
             const numPages = pdf.numPages;
+            totalPagesSpan.textContent = numPages;
+
             const firstPage = await pdf.getPage(1);
             const scale = 1.5;
             const vp = firstPage.getViewport({ scale });
@@ -466,7 +647,11 @@
             });
             pageFlip.loadFromHTML(pages);
 
-            pageFlip.on('flip', () => { playSound(); updatePages(); updateProgress(); });
+            pageFlip.on('flip', () => {
+                playSound();
+                updatePages();
+                updateProgress();
+            });
 
             async function renderPage(index) {
                 const div = pages[index];
@@ -505,13 +690,46 @@
                     else clearPage(i);
                 }
                 await Promise.all(promises);
+                updateThumbnails(cur);
             }
 
             function updateProgress() {
                 const cur = pageFlip.getCurrentPageIndex();
                 const pct = ((cur + 1) / numPages) * 100;
                 progressFill.style.width = `${pct}%`;
-                pageInfo.textContent = `${cur + 1} / ${numPages}`;
+                bottomInfo.textContent = `Page ${cur + 1} of ${numPages}`;
+                pageInput.value = cur + 1;
+            }
+
+            // Generate thumbnails
+            async function generateThumbnails() {
+                sidebar.innerHTML = '';
+                for (let i = 0; i < numPages; i++) {
+                    const thumb = document.createElement('div');
+                    thumb.className = 'thumbnail';
+                    thumb.dataset.page = i;
+                    
+                    const canvas = document.createElement('canvas');
+                    const page = await pdfDoc.getPage(i + 1);
+                    const thumbScale = 0.3;
+                    const vp = page.getViewport({ scale: thumbScale });
+                    canvas.width = vp.width; canvas.height = vp.height;
+                    const ctx = canvas.getContext('2d');
+                    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                    
+                    thumb.appendChild(canvas);
+                    thumb.innerHTML += `<div class="thumbnail-label">Page ${i + 1}</div>`;
+                    thumb.onclick = () => pageFlip.flip(i);
+                    sidebar.appendChild(thumb);
+                }
+            }
+
+            function updateThumbnails(activeIndex) {
+                document.querySelectorAll('.thumbnail').forEach((t, i) => {
+                    t.classList.toggle('active', i === activeIndex);
+                });
+                const activeThumb = document.querySelector(`.thumbnail[data-page="${activeIndex}"]`);
+                if (activeThumb) activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
 
             pageFlip.on('init', () => {
@@ -519,6 +737,7 @@
                 updatePages(); updateProgress();
                 calculateFit(); currentZoom = fitToScreenScale;
                 applyTransform(true);
+                generateThumbnails();
             });
 
         }).catch(err => {
