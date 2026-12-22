@@ -5,841 +5,811 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PDF Flipbook</title>
 
-  <!-- PDF.js & Official Text Layer CSS -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
 
   <style>
     :root {
-      --bg: #1e2024;
-      --toolbar-bg: rgba(20, 22, 26, 0.92);
-      --border: rgba(255, 255, 255, 0.12);
+      --bg-1: #2b303b;
+      --bg-2: #121418;
+      --panel: rgba(16, 18, 22, 0.9);
+      --border: rgba(255, 255, 255, 0.13);
       --text: #f3f4f6;
       --muted: #9ca3af;
       --accent: #f59e0b;
-      --page-bg: #ffffff;
+      --accent-soft: rgba(245, 158, 11, 0.2);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, var(--bg-1) 0%, var(--bg-2) 78%);
+      color: var(--text);
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transition: background 0.25s ease;
+      -webkit-font-smoothing: antialiased;
     }
 
-    body.theme-wood {
-      background: radial-gradient(circle at center, #5c3d28 0%, #311f13 100%);
-    }
-    body.theme-light {
-      background: #e5e7eb;
-    }
+    body.theme-wood { --bg-1: #6b452a; --bg-2: #24150c; }
+    body.theme-light { --bg-1: #f8fafc; --bg-2: #cbd5e1; }
 
-    /* Top Toolbar */
-    .toolbar {
-      height: 52px;
-      background: var(--toolbar-bg);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
+    .topbar {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding: 0 14px;
       gap: 10px;
-      z-index: 30;
-    }
-
-    .group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    button, .file-btn {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 13px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      transition: background 0.15s;
-    }
-    button:hover, .file-btn:hover { background: rgba(255, 255, 255, 0.18); }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
-    .file-btn input { display: none; }
-
-    .page-info {
-      font-size: 13px;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .page-info input {
-      width: 48px;
-      text-align: center;
-      padding: 4px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: rgba(0, 0, 0, 0.35);
-      color: var(--text);
-      font-size: 13px;
-    }
-
-    .badge {
-      font-size: 11px;
-      padding: 3px 8px;
+      padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(245, 158, 11, 0.15);
-      color: var(--accent);
-      border: 1px solid rgba(245, 158, 11, 0.35);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      font-size: 12.5px;
+      z-index: 25;
+      max-width: calc(100vw - 32px);
+    }
+    .topbar .doc-title {
+      font-weight: 600;
       white-space: nowrap;
-    }
-
-    /* Main Stage */
-    .stage-wrap {
-      flex: 1;
-      display: flex;
-      position: relative;
       overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 240px;
     }
+    .topbar .meta { color: var(--accent); font-size: 11px; white-space: nowrap; }
 
-    .stage {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: auto;
-      padding: 20px;
+    /* Prevents top-of-page clipping when zoomed */
+    .viewer {
       position: relative;
-    }
-
-    .book-container {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0;
-      perspective: 1800px;
-      transition: transform 0.2s ease;
-    }
-
-    .page-slot {
-      position: relative;
-      background: var(--page-bg);
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
-      overflow: hidden;
-      transition: transform 0.35s ease, opacity 0.25s ease;
-      flex-shrink: 0;
-    }
-    .page-slot.left {
-      border-radius: 4px 0 0 4px;
-      box-shadow: inset -12px 0 24px rgba(0, 0, 0, 0.12), 0 18px 45px rgba(0, 0, 0, 0.4);
-    }
-    .page-slot.right {
-      border-radius: 0 4px 4px 0;
-      box-shadow: inset 12px 0 24px rgba(0, 0, 0, 0.12), 0 18px 45px rgba(0, 0, 0, 0.4);
-    }
-    .page-slot.single {
-      border-radius: 4px;
-    }
-
-    .page-slot canvas {
-      display: block;
       width: 100%;
       height: 100%;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 64px 72px 104px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
     }
 
-    /* Selectable Text Layer */
+    #zoomStage {
+      margin: auto 0;
+      transform-origin: top center;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      flex-shrink: 0;
+    }
+
+    #flipbookWrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.55));
+    }
+
+    .page-leaf { background: #ffffff; position: relative; overflow: hidden; }
+    .page-leaf canvas { display: block; width: 100%; height: 100%; }
+
     .textLayer {
       position: absolute;
       inset: 0;
       opacity: 1;
       line-height: 1;
+      z-index: 4;
       pointer-events: auto;
       user-select: text;
       -webkit-user-select: text;
     }
-    .textLayer span {
-      color: transparent;
-      position: absolute;
-      white-space: pre;
-      cursor: text;
-      transform-origin: 0% 0%;
-    }
-    .textLayer ::selection {
-      background: rgba(245, 158, 11, 0.35);
-    }
-    .search-highlight {
-      background: rgba(245, 158, 11, 0.45) !important;
+    body.flip-mode .textLayer { pointer-events: none; }
+    .textLayer span { color: transparent; cursor: text; }
+    .textLayer ::selection { background: rgba(245, 158, 11, 0.35); }
+    .textLayer span.search-hit {
+      background: rgba(245, 158, 11, 0.45);
       border-radius: 2px;
-      color: transparent !important;
+      color: transparent;
     }
 
-    /* Flip Animation */
-    .flip-next { animation: flipNext 0.35s ease; }
-    .flip-prev { animation: flipPrev 0.35s ease; }
-    @keyframes flipNext {
-      0% { transform: rotateY(14deg) scale(0.98); opacity: 0.8; }
-      100% { transform: rotateY(0deg) scale(1); opacity: 1; }
-    }
-    @keyframes flipPrev {
-      0% { transform: rotateY(-14deg) scale(0.98); opacity: 0.8; }
-      100% { transform: rotateY(0deg) scale(1); opacity: 1; }
-    }
-
-    /* Navigation Side Arrows */
-    .nav-arrow {
+    .page-skeleton {
       position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, #f3f4f6 30%, #e5e7eb 50%, #f3f4f6 70%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite linear;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .side-btn {
+      position: fixed;
       top: 50%;
       transform: translateY(-50%);
       width: 44px;
-      height: 64px;
-      font-size: 24px;
-      background: rgba(20, 22, 26, 0.65);
+      height: 68px;
+      border-radius: 12px;
       border: 1px solid var(--border);
-      color: #fff;
-      border-radius: 8px;
-      z-index: 15;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .nav-arrow.prev { left: 16px; }
-    .nav-arrow.next { right: 16px; }
-
-    /* Sidebars (Search & Thumbnails) */
-    .sidebar {
-      width: 260px;
-      background: var(--toolbar-bg);
-      border-left: 1px solid var(--border);
-      display: none;
-      flex-direction: column;
-      z-index: 20;
-    }
-    .sidebar.open { display: flex; }
-    .sidebar-header {
-      padding: 12px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .search-box {
-      padding: 10px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      gap: 6px;
-    }
-    .search-box input {
-      flex: 1;
-      padding: 6px 8px;
-      border-radius: 5px;
-      border: 1px solid var(--border);
-      background: rgba(0, 0, 0, 0.35);
+      background: var(--panel);
       color: var(--text);
-      font-size: 13px;
+      font-size: 26px;
+      cursor: pointer;
+      z-index: 20;
+      backdrop-filter: blur(12px);
     }
-    .sidebar-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 10px;
+    #prevSide { left: 14px; }
+    #nextSide { right: 14px; }
+
+    .dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
       display: flex;
-      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      z-index: 30;
+      max-width: calc(100vw - 20px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .dock::-webkit-scrollbar { display: none; }
+    .divider { width: 1px; height: 22px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+
+    button, .file-label, a.dock-link {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    button:hover:not(:disabled), .file-label:hover, a.dock-link:hover { background: rgba(255, 255, 255, 0.16); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.active { background: var(--accent-soft); border-color: rgba(245, 158, 11, 0.65); color: #fde68a; }
+    .file-label input { display: none; }
+
+    .page-box { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); }
+    .page-box input {
+      width: 46px; padding: 5px 4px; text-align: center; border-radius: 7px;
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.4); color: var(--text);
+    }
+    .zoom-pill { font-size: 11.5px; color: var(--accent); min-width: 38px; text-align: center; }
+
+    .drawer {
+      position: fixed; top: 58px; bottom: 84px; width: 296px;
+      background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(16px);
+      border-radius: 14px; display: none; flex-direction: column; z-index: 35; overflow: hidden;
+    }
+    .drawer.open { display: flex; }
+    #searchDrawer { right: 16px; }
+    #thumbDrawer { left: 16px; }
+    .drawer-head { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; }
+    .drawer-search { display: flex; gap: 6px; padding: 10px; border-bottom: 1px solid var(--border); }
+    .drawer-search input { flex: 1; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--border); background: rgba(0,0,0,0.4); color: var(--text); font-size: 13px; }
+    .drawer-nav {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
     }
-    .result-item {
-      padding: 8px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.05);
-      cursor: pointer;
-      font-size: 12px;
-      line-height: 1.4;
+    .match-counter {
+      font-size: 11.5px;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .drawer-status { padding: 6px 12px; font-size: 11.5px; color: var(--muted); border-bottom: 1px solid var(--border); }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .hit-card {
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: rgba(255,255,255,0.06);
       border: 1px solid transparent;
-    }
-    .result-item:hover {
-      border-color: var(--accent);
-      background: rgba(255, 255, 255, 0.1);
-    }
-    .result-item strong { color: var(--accent); }
-
-    .thumb-item {
-      padding: 8px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
-      text-align: center;
-      cursor: pointer;
       font-size: 12px;
-      color: var(--muted);
+      line-height: 1.45;
+      cursor: pointer;
     }
-    .thumb-item.active {
-      border-color: var(--accent);
-      color: var(--text);
+    .hit-card:hover { background: rgba(245,158,11,0.16); }
+    .hit-card.active {
+      background: rgba(245,158,11,0.22);
+      border-color: rgba(245,158,11,0.65);
     }
-    .thumb-item canvas {
-      width: 100%;
-      height: auto;
-      border-radius: 3px;
-      background: #fff;
-      margin-bottom: 4px;
-    }
+    .hit-card strong { color: var(--accent); }
+    .thumb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .thumb-card { padding: 6px; border-radius: 9px; background: rgba(255,255,255,0.05); border: 1.5px solid transparent; text-align: center; font-size: 11px; cursor: pointer; }
+    .thumb-card.active { border-color: var(--accent); }
+    .thumb-card canvas { width: 100%; border-radius: 4px; background: #fff; margin-bottom: 4px; display: block; }
 
-    /* Empty / Drop Overlay */
-    .overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      text-align: center;
-      padding: 20px;
-      background: rgba(15, 17, 21, 0.88);
-      z-index: 25;
+    .toast {
+      position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%) translateY(10px);
+      background: rgba(16, 18, 22, 0.94); border: 1px solid var(--border); color: var(--text);
+      padding: 7px 14px; border-radius: 999px; font-size: 12px; opacity: 0; pointer-events: none; transition: 0.2s; z-index: 45;
     }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .overlay { position: fixed; inset: 0; background: rgba(12,14,18,0.92); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
     .overlay.hidden { display: none; }
-    .drop-card {
-      border: 2px dashed rgba(255, 255, 255, 0.25);
-      border-radius: 14px;
-      padding: 36px 42px;
-      max-width: 440px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      align-items: center;
-    }
-    .drop-card h2 { font-size: 20px; }
-    .drop-card p { font-size: 13px; color: var(--muted); line-height: 1.5; }
-    .spinner {
-      width: 30px;
-      height: 30px;
-      border: 3px solid rgba(255, 255, 255, 0.15);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-    }
+    .card { max-width: 440px; width: 100%; padding: 36px 32px; border-radius: 18px; border: 1.5px dashed rgba(255,255,255,0.22); background: rgba(24,27,33,0.96); text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+    .card p { font-size: 13px; color: var(--muted); line-height: 1.55; }
+    .progress-bar { width: 100%; height: 5px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; }
+    .progress-bar > div { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+    .loader { width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.14); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Mobile Single-Page Optimization */
     @media (max-width: 768px) {
-      .badge { display: none; }
-      .nav-arrow { width: 34px; height: 48px; font-size: 18px; }
+      .viewer { padding: 56px 10px 88px; }
+      .side-btn, .topbar .meta { display: none; }
+      .drawer { width: calc(100vw - 24px); left: 12px !important; right: 12px !important; }
     }
   </style>
 </head>
 <body>
-
-  <!-- Toolbar -->
-  <header class="toolbar">
-    <div class="group">
-      <label class="file-btn">
-        Open PDF
-        <input type="file" id="fileInput" accept="application/pdf" />
-      </label>
-      <span class="badge" id="lazyBadge">Lazy: 0 / 0 cached</span>
-    </div>
-
-    <div class="group page-info">
-      <button id="prevBtn" title="Previous Page (←)">◀</button>
-      <span>Page</span>
-      <input type="number" id="pageInput" min="1" value="1" />
-      <span id="totalPages">/ 0</span>
-      <button id="nextBtn" title="Next Page (→)">▶</button>
-    </div>
-
-    <div class="group">
-      <button id="zoomOutBtn" title="Zoom Out">−</button>
-      <button id="zoomInBtn" title="Zoom In">+</button>
-      <button id="themeBtn" title="Switch Background">Theme</button>
-      <button id="thumbBtn" title="Thumbnails">Thumbs</button>
-      <button id="searchToggleBtn" title="Search (Ctrl+F)">Search</button>
-    </div>
+  <header class="topbar">
+    <span class="doc-title" id="docTitle">PDF Flipbook</span>
+    <span class="meta" id="cacheMeta">Lazy: 0/0</span>
   </header>
 
-  <!-- Main Stage -->
-  <div class="stage-wrap">
-    <main class="stage" id="stage">
-      <button class="nav-arrow prev" id="sidePrevBtn" aria-label="Previous page">‹</button>
-      <div class="book-container" id="book"></div>
-      <button class="nav-arrow next" id="sideNextBtn" aria-label="Next page">›</button>
+  <main class="viewer" id="viewer">
+    <button class="side-btn" id="prevSide" title="Previous Page (←)">‹</button>
+    <div id="zoomStage"><div id="flipbookWrap"></div></div>
+    <button class="side-btn" id="nextSide" title="Next Page (→)">›</button>
+  </main>
 
-      <!-- Loading / Empty State Overlay -->
-      <div class="overlay" id="overlay">
-        <div class="drop-card" id="dropCard">
-          <div class="spinner" id="spinner"></div>
-          <h2 id="overlayTitle">Loading book.pdf…</h2>
-          <p id="overlayDesc">If you are hosting on GitHub Pages, make sure <strong>book.pdf</strong> is in the same folder as <strong>index.html</strong>. You can also drag &amp; drop any PDF here.</p>
-          <label class="file-btn">
-            Choose Local PDF
-            <input type="file" id="overlayFileInput" accept="application/pdf" />
-          </label>
-        </div>
-      </div>
-    </main>
+  <nav class="dock">
+    <button id="thumbBtn">Pages</button>
+    <button id="prevBtn">◀</button>
+    <div class="page-box">
+      <input type="number" id="pageInput" min="1" value="1" />
+      <span id="totalLbl">/ 0</span>
+    </div>
+    <button id="nextBtn">▶</button>
+    <div class="divider"></div>
+    <button id="modeBtn" class="active">Select</button>
+    <button id="layoutBtn">Spread</button>
+    <button id="searchBtn">Search</button>
+    <div class="divider"></div>
+    <button id="zoomOutBtn">−</button>
+    <span class="zoom-pill" id="zoomLbl">100%</span>
+    <button id="zoomInBtn">+</button>
+    <button id="zoomResetBtn">Fit</button>
+    <div class="divider"></div>
+    <button id="soundBtn" class="active">Sound</button>
+    <button id="themeBtn">Theme</button>
+    <button id="fsBtn">⛶</button>
+    <button id="shareBtn">Share</button>
+    <a class="dock-link" id="downloadLink" href="./book.pdf" download="book.pdf">PDF</a>
+    <label class="file-label">Open<input type="file" id="fileInput" accept="application/pdf" /></label>
+  </nav>
 
-    <!-- Search Sidebar -->
-    <aside class="sidebar" id="searchSidebar">
-      <div class="sidebar-header">
-        <span>Search PDF</span>
-        <button id="closeSearchBtn">✕</button>
-      </div>
-      <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Find text…" />
-        <button id="runSearchBtn">Go</button>
-      </div>
-      <div class="sidebar-list" id="searchResults"></div>
-    </aside>
+  <aside class="drawer" id="thumbDrawer">
+    <div class="drawer-head"><span>All Pages</span><button id="closeThumbs">✕</button></div>
+    <div class="drawer-body"><div class="thumb-grid" id="thumbGrid"></div></div>
+  </aside>
 
-    <!-- Thumbnails Sidebar -->
-    <aside class="sidebar" id="thumbSidebar">
-      <div class="sidebar-header">
-        <span>Pages</span>
-        <button id="closeThumbBtn">✕</button>
-      </div>
-      <div class="sidebar-list" id="thumbList"></div>
-    </aside>
+  <aside class="drawer" id="searchDrawer">
+    <div class="drawer-head"><span>Search Document</span><button id="closeSearch">✕</button></div>
+    <div class="drawer-search">
+      <input type="text" id="searchInput" placeholder="Find text…" />
+      <button id="doSearch">Find</button>
+    </div>
+    <div class="drawer-nav">
+      <button id="prevMatchBtn" disabled title="Previous Match">▲ Prev</button>
+      <span class="match-counter" id="matchCounter">0 / 0</span>
+      <button id="nextMatchBtn" disabled title="Next Match">▼ Next</button>
+    </div>
+    <div class="drawer-status" id="searchStatus">Type to search across all pages.</div>
+    <div class="drawer-body" id="searchBody"></div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <div class="loader" id="loader"></div>
+      <h2 id="overlayTitle">Loading book.pdf…</h2>
+      <p id="overlayText">Place <strong>book.pdf</strong> next to <strong>index.html</strong> on GitHub Pages, or drag &amp; drop any PDF here.</p>
+      <div class="progress-bar" id="progressWrap"><div id="progressFill"></div></div>
+      <label class="file-label">Choose Local PDF<input type="file" id="overlayFile" accept="application/pdf" /></label>
+    </div>
   </div>
 
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
+    const prefs = JSON.parse(localStorage.getItem('flipbook_prefs') || '{}');
+    const themes = ['', 'theme-wood', 'theme-light'];
+
     const state = {
       pdf: null,
       numPages: 0,
-      currentPage: 1,       // 1-indexed
-      zoom: 1.0,
-      isSingleView: window.innerWidth <= 768,
-      buffer: 2,            // Render current spread ± 2 pages
-      renderedCache: new Map(), // pageNum -> { canvas, textLayer, width, height }
-      textIndex: [],        // { pageNum, text }
-      activeQuery: '',
-      themeIndex: 0
+      fileName: 'book.pdf',
+      pageSize: { width: 520, height: 700 },
+      flipbook: null,
+      pageNodes: [],
+      rendered: new Map(),
+      textIndex: [],
+      indexReady: false,
+      query: '',
+      matches: [],
+      activeMatchIdx: -1,
+      zoom: 1,
+      selectMode: prefs.selectMode ?? true,
+      singlePage: prefs.singlePage ?? (window.innerWidth <= 768),
+      soundOn: prefs.soundOn ?? true,
+      themeIdx: prefs.themeIdx ?? 0,
+      buffer: 2
     };
-
-    const themes = ['', 'theme-wood', 'theme-light'];
 
     const els = {
-      book: document.getElementById('book'),
+      viewer: document.getElementById('viewer'),
+      docTitle: document.getElementById('docTitle'),
+      cacheMeta: document.getElementById('cacheMeta'),
+      zoomStage: document.getElementById('zoomStage'),
+      wrap: document.getElementById('flipbookWrap'),
       overlay: document.getElementById('overlay'),
-      spinner: document.getElementById('spinner'),
+      loader: document.getElementById('loader'),
       overlayTitle: document.getElementById('overlayTitle'),
-      overlayDesc: document.getElementById('overlayDesc'),
+      overlayText: document.getElementById('overlayText'),
+      progressWrap: document.getElementById('progressWrap'),
+      progressFill: document.getElementById('progressFill'),
       pageInput: document.getElementById('pageInput'),
-      totalPages: document.getElementById('totalPages'),
-      lazyBadge: document.getElementById('lazyBadge'),
-      prevBtn: document.getElementById('prevBtn'),
-      nextBtn: document.getElementById('nextBtn'),
-      sidePrevBtn: document.getElementById('sidePrevBtn'),
-      sideNextBtn: document.getElementById('sideNextBtn'),
-      searchSidebar: document.getElementById('searchSidebar'),
+      totalLbl: document.getElementById('totalLbl'),
+      zoomLbl: document.getElementById('zoomLbl'),
+      modeBtn: document.getElementById('modeBtn'),
+      layoutBtn: document.getElementById('layoutBtn'),
+      soundBtn: document.getElementById('soundBtn'),
+      thumbDrawer: document.getElementById('thumbDrawer'),
+      thumbGrid: document.getElementById('thumbGrid'),
+      searchDrawer: document.getElementById('searchDrawer'),
       searchInput: document.getElementById('searchInput'),
-      searchResults: document.getElementById('searchResults'),
-      thumbSidebar: document.getElementById('thumbSidebar'),
-      thumbList: document.getElementById('thumbList')
+      prevMatchBtn: document.getElementById('prevMatchBtn'),
+      nextMatchBtn: document.getElementById('nextMatchBtn'),
+      matchCounter: document.getElementById('matchCounter'),
+      searchStatus: document.getElementById('searchStatus'),
+      searchBody: document.getElementById('searchBody'),
+      toast: document.getElementById('toast')
     };
 
-    // Load PDF from URL (./book.pdf on GitHub Pages)
-    async function loadDefaultPDF() {
+    function savePrefs() {
+      localStorage.setItem('flipbook_prefs', JSON.stringify({
+        selectMode: state.selectMode,
+        singlePage: state.singlePage,
+        soundOn: state.soundOn,
+        themeIdx: state.themeIdx
+      }));
+    }
+
+    function syncPrefButtons() {
+      document.body.className = `${themes[state.themeIdx] || ''} ${state.selectMode ? '' : 'flip-mode'}`.trim();
+      els.modeBtn.textContent = state.selectMode ? 'Select' : 'Flip';
+      els.modeBtn.classList.toggle('active', state.selectMode);
+      els.layoutBtn.textContent = state.singlePage ? 'Single' : 'Spread';
+      els.soundBtn.classList.toggle('active', state.soundOn);
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2200);
+    }
+
+    let audioCtx = null;
+    function playFlipSound() {
+      if (!state.soundOn) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const makeBrush = (start, dur, f1, f2, peak) => {
+          const count = Math.floor(audioCtx.sampleRate * dur);
+          const buf = audioCtx.createBuffer(1, count, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < count; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + w * 0.029;
+            b1 = 0.985 * b1 + w * 0.032;
+            b2 = 0.950 * b2 + w * 0.048;
+            data[i] = (b0 + b1 + b2 + w * 0.05) * 0.9;
+          }
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.Q.setValueAtTime(1.2, start);
+          filter.frequency.setValueAtTime(f1, start);
+          filter.frequency.exponentialRampToValueAtTime(f2, start + dur * 0.6);
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(peak, start + dur * 0.25);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+          src.connect(filter).connect(gain).connect(audioCtx.destination);
+          src.start(start);
+          src.stop(start + dur);
+        };
+        makeBrush(now, 0.16, 520, 1250, 0.13);
+        makeBrush(now + 0.09, 0.14, 980, 420, 0.08);
+      } catch (_) {}
+    }
+
+    function getHashPage() {
+      const m = location.hash.match(/page=(\d+)/i);
+      return m ? Number(m[1]) : 1;
+    }
+
+    async function loadDefault() {
       try {
         const res = await fetch('./book.pdf');
-        if (!res.ok) throw new Error('book.pdf not found');
-        const buffer = await res.arrayBuffer();
-        await initPDF(buffer);
-      } catch (err) {
-        els.spinner.style.display = 'none';
+        if (!res.ok) throw new Error('missing');
+        els.progressWrap.style.display = 'block';
+        const total = Number(res.headers.get('content-length')) || 0;
+        const reader = res.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.length;
+          if (total > 0) els.progressFill.style.width = `${Math.min(100, Math.round((received / total) * 100))}%`;
+        }
+        const blob = new Blob(chunks, { type: 'application/pdf' });
+        await initPDF(await blob.arrayBuffer(), 'book.pdf');
+      } catch (_) {
+        els.loader.style.display = 'none';
+        els.progressWrap.style.display = 'none';
         els.overlayTitle.textContent = 'Open a PDF Flipbook';
-        els.overlayDesc.innerHTML =
-          'No <strong>book.pdf</strong> found in this folder yet. Drop a PDF file here, or click below to select one from your device.';
+        els.overlayText.innerHTML = 'No <strong>book.pdf</strong> found in this folder yet. Drop any PDF here or choose one.';
       }
     }
 
-    async function initPDF(arrayBuffer) {
+    async function rebuildFlipbook(startPage = 1) {
+      if (state.flipbook) {
+        state.flipbook.destroy();
+        state.flipbook = null;
+      }
+      clearCache();
+      state.zoom = 1;
+      els.zoomStage.style.transform = 'scale(1)';
+      els.zoomLbl.textContent = '100%';
+      els.viewer.scrollTop = 0;
+      els.viewer.scrollLeft = 0;
+      els.wrap.innerHTML = '';
+
+      const p1 = await state.pdf.getPage(1);
+      const vp1 = p1.getViewport({ scale: 1 });
+      const availH = window.innerHeight - 170;
+      const availW = window.innerWidth - (state.singlePage ? 60 : 170);
+      const scale = Math.min(availH / vp1.height, (state.singlePage ? availW : availW / 2) / vp1.width);
+
+      state.pageSize = {
+        width: Math.max(260, Math.round(vp1.width * scale)),
+        height: Math.max(340, Math.round(vp1.height * scale))
+      };
+
+      state.pageNodes = Array.from({ length: state.numPages }, (_, i) => {
+        const leaf = document.createElement('div');
+        leaf.className = 'page-leaf';
+        leaf.dataset.page = i + 1;
+        leaf.innerHTML = '<div class="page-skeleton"></div>';
+        els.wrap.appendChild(leaf);
+        return leaf;
+      });
+
+      const safeStart = Math.max(1, Math.min(state.numPages, startPage));
+
+      state.flipbook = new St.PageFlip(els.wrap, {
+        width: state.pageSize.width,
+        height: state.pageSize.height,
+        size: 'fixed',
+        showCover: true,
+        startPage: safeStart - 1,
+        usePortrait: state.singlePage,
+        useMouseEvents: true,
+        maxShadowOpacity: 0.45,
+        mobileScrollSupport: false
+      });
+
+      state.flipbook.loadFromHTML(state.pageNodes);
+      state.flipbook.on('flip', async (e) => {
+        const current = e.data + 1;
+        els.pageInput.value = current;
+        history.replaceState(null, '', `#page=${current}`);
+        playFlipSound();
+        await syncWindow(current);
+        highlightThumbs(current);
+      });
+
+      els.pageInput.value = safeStart;
+      await syncWindow(safeStart);
+      highlightThumbs(safeStart);
+    }
+
+    async function initPDF(buffer, fileName = 'PDF Flipbook', startOverride = null) {
+      state.fileName = fileName;
       els.overlay.classList.remove('hidden');
-      els.spinner.style.display = 'block';
-      els.overlayTitle.textContent = 'Preparing flipbook…';
+      els.loader.style.display = 'block';
+      els.progressWrap.style.display = 'none';
 
       if (state.pdf) {
         state.pdf.destroy();
+        state.pdf = null;
       }
-      clearCache();
       state.textIndex = [];
-      state.currentPage = 1;
+      state.matches = [];
+      state.activeMatchIdx = -1;
+      state.indexReady = false;
+      updateMatchNav();
+      els.docTitle.textContent = fileName;
+      document.title = fileName;
 
-      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-      state.pdf = await loadingTask.promise;
+      state.pdf = await pdfjsLib.getDocument({ data: buffer.slice(0) }).promise;
       state.numPages = state.pdf.numPages;
-
-      els.totalPages.textContent = `/ ${state.numPages}`;
+      els.totalLbl.textContent = `/ ${state.numPages}`;
       els.pageInput.max = state.numPages;
-      els.overlay.classList.add('hidden');
 
-      buildThumbnails();
-      await renderSpread();
+      const startPage = startOverride ?? getHashPage();
+      await rebuildFlipbook(startPage);
+
+      els.overlay.classList.add('hidden');
+      buildThumbnails(startPage);
       indexTextInBackground();
     }
 
-    function getVisiblePages(pageNum) {
-      if (state.isSingleView || pageNum === 1) return [pageNum];
-      const left = pageNum % 2 === 0 ? pageNum : pageNum - 1;
-      const right = left + 1;
-      const pages = [left];
-      if (right <= state.numPages) pages.push(right);
-      return pages;
-    }
+    async function renderLeaf(pageNum) {
+      const leaf = state.pageNodes[pageNum - 1];
+      if (!leaf) return;
+      const page = await state.pdf.getPage(pageNum);
+      const baseVp = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(state.pageSize.width / baseVp.width, state.pageSize.height / baseVp.height) });
+      const targetScale = Math.min((window.devicePixelRatio || 1) * Math.max(1.5, state.zoom), 3.5);
 
-    function getBaseScale(viewport) {
-      const stageH = document.getElementById('stage').clientHeight - 44;
-      const stageW = document.getElementById('stage').clientWidth - 100;
-      const maxPageW = state.isSingleView ? stageW : stageW / 2;
-      const scaleH = stageH / viewport.height;
-      const scaleW = maxPageW / viewport.width;
-      return Math.min(scaleH, scaleW) * state.zoom;
-    }
+      let entry = state.rendered.get(pageNum);
+      if (!entry || entry.dprScale < targetScale) {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(vp.width * targetScale);
+        canvas.height = Math.floor(vp.height * targetScale);
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        const ctx = canvas.getContext('2d');
+        ctx.scale(targetScale, targetScale);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
 
-    async function renderPageToCache(pageNum) {
-      if (state.renderedCache.has(pageNum)) {
-        return state.renderedCache.get(pageNum);
+        const textContent = await page.getTextContent();
+        const textLayer = document.createElement('div');
+        textLayer.className = 'textLayer';
+        textLayer.style.width = `${vp.width}px`;
+        textLayer.style.height = `${vp.height}px`;
+        await pdfjsLib.renderTextLayer({ textContentSource: textContent, container: textLayer, viewport: vp, textDivs: [] }).promise;
+        ['mousedown', 'pointerdown', 'touchstart'].forEach((evt) =>
+          textLayer.addEventListener(evt, (e) => { if (state.selectMode) e.stopPropagation(); })
+        );
+        entry = { canvas, textLayer, dprScale: targetScale };
+        state.rendered.set(pageNum, entry);
       }
 
-      const page = await state.pdf.getPage(pageNum);
-      const rawViewport = page.getViewport({ scale: 1 });
-      const scale = getBaseScale(rawViewport);
-      const viewport = page.getViewport({ scale });
-      const dpr = window.devicePixelRatio || 1;
-
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.floor(viewport.width * dpr);
-      canvas.height = Math.floor(viewport.height * dpr);
-      canvas.style.width = `${viewport.width}px`;
-      canvas.style.height = `${viewport.height}px`;
-
-      const ctx = canvas.getContext('2d');
-      ctx.scale(dpr, dpr);
-
-      await page.render({ canvasContext: ctx, viewport }).promise;
-
-      // Build selectable text layer
-      const textContent = await page.getTextContent();
-      const textLayer = document.createElement('div');
-      textLayer.className = 'textLayer';
-      textLayer.style.width = `${viewport.width}px`;
-      textLayer.style.height = `${viewport.height}px`;
-
-      await pdfjsLib.renderTextLayer({
-        textContentSource: textContent,
-        container: textLayer,
-        viewport,
-        textDivs: []
-      }).promise;
-
-      applyHighlights(textLayer, state.activeQuery);
-
-      const entry = {
-        canvas,
-        textLayer,
-        width: viewport.width,
-        height: viewport.height
-      };
-      state.renderedCache.set(pageNum, entry);
-      updateLazyBadge();
-      return entry;
+      applyHighlights(entry.textLayer, state.query);
+      leaf.innerHTML = '';
+      leaf.appendChild(entry.canvas);
+      leaf.appendChild(entry.textLayer);
     }
 
-    // Lazy Loading: Free canvases far outside the current spread ± buffer
-    function pruneCache(centerPages) {
-      const minKeep = Math.max(1, Math.min(...centerPages) - state.buffer);
-      const maxKeep = Math.min(state.numPages, Math.max(...centerPages) + state.buffer);
-
-      for (const [pNum, entry] of state.renderedCache.entries()) {
-        if (pNum < minKeep || pNum > maxKeep) {
-          entry.canvas.width = 0;
-          entry.canvas.height = 0;
-          state.renderedCache.delete(pNum);
+    async function syncWindow(centerPage) {
+      if (!state.pdf) return;
+      const minP = Math.max(1, centerPage - state.buffer);
+      const maxP = Math.min(state.numPages, centerPage + state.buffer);
+      for (let p = minP; p <= maxP; p++) await renderLeaf(p);
+      for (const [p, entry] of state.rendered.entries()) {
+        if (p < minP || p > maxP) {
+          entry.canvas.width = 0; entry.canvas.height = 0;
+          state.rendered.delete(p);
+          const leaf = state.pageNodes[p - 1];
+          if (leaf) leaf.innerHTML = '<div class="page-skeleton"></div>';
         }
       }
-      updateLazyBadge();
+      els.cacheMeta.textContent = `Lazy: ${state.rendered.size}/${state.numPages}`;
     }
 
     function clearCache() {
-      for (const entry of state.renderedCache.values()) {
-        entry.canvas.width = 0;
-        entry.canvas.height = 0;
-      }
-      state.renderedCache.clear();
-      updateLazyBadge();
+      for (const entry of state.rendered.values()) { entry.canvas.width = 0; entry.canvas.height = 0; }
+      state.rendered.clear();
+      els.cacheMeta.textContent = 'Lazy: 0/0';
     }
 
-    function updateLazyBadge() {
-      els.lazyBadge.textContent = `Lazy: ${state.renderedCache.size} / ${state.numPages} cached`;
+    function setZoom(newZoom) {
+      state.zoom = Math.max(0.7, Math.min(2.2, Number(newZoom.toFixed(2))));
+      els.zoomStage.style.transform = `scale(${state.zoom})`;
+      els.zoomLbl.textContent = `${Math.round(state.zoom * 100)}%`;
+      if (state.zoom <= 1) { els.viewer.scrollTop = 0; els.viewer.scrollLeft = 0; }
+      if (state.flipbook && state.pdf) syncWindow(state.flipbook.getCurrentPageIndex() + 1);
     }
 
-    async function renderSpread(direction = '') {
-      if (!state.pdf) return;
-      const visible = getVisiblePages(state.currentPage);
-      els.pageInput.value = visible[0];
-      updateNavButtons();
-      markActiveThumbnail(visible);
-
-      els.book.innerHTML = '';
-      for (let i = 0; i < visible.length; i++) {
-        const pNum = visible[i];
-        const slot = document.createElement('div');
-        slot.className = 'page-slot';
-        if (visible.length === 1) slot.classList.add('single');
-        else slot.classList.add(i === 0 ? 'left' : 'right');
-        if (direction) slot.classList.add(direction === 'next' ? 'flip-next' : 'flip-prev');
-
-        const entry = await renderPageToCache(pNum);
-        slot.style.width = `${entry.width}px`;
-        slot.style.height = `${entry.height}px`;
-        slot.appendChild(entry.canvas);
-        slot.appendChild(entry.textLayer);
-        els.book.appendChild(slot);
-      }
-
-      // Prune distant pages & preload adjacent pages silently
-      pruneCache(visible);
-      preloadAdjacent(visible);
-    }
-
-    function preloadAdjacent(visible) {
-      const candidates = [
-        Math.min(...visible) - 1,
-        Math.max(...visible) + 1
-      ].filter(p => p >= 1 && p <= state.numPages);
-
-      candidates.forEach(p => {
-        if (!state.renderedCache.has(p)) {
-          renderPageToCache(p).catch(() => {});
-        }
-      });
-    }
-
-    function updateNavButtons() {
-      const atStart = state.currentPage <= 1;
-      const visible = getVisiblePages(state.currentPage);
-      const atEnd = Math.max(...visible) >= state.numPages;
-      els.prevBtn.disabled = atStart;
-      els.sidePrevBtn.disabled = atStart;
-      els.nextBtn.disabled = atEnd;
-      els.sideNextBtn.disabled = atEnd;
-    }
-
-    function goNext() {
-      if (!state.pdf) return;
-      const step = state.isSingleView || state.currentPage === 1 ? 1 : 2;
-      const target = Math.min(state.numPages, state.currentPage + step);
-      if (target !== state.currentPage) {
-        state.currentPage = target;
-        renderSpread('next');
-      }
-    }
-
-    function goPrev() {
-      if (!state.pdf) return;
-      const step = state.isSingleView || state.currentPage <= 2 ? 1 : 2;
-      const target = Math.max(1, state.currentPage - step);
-      if (target !== state.currentPage) {
-        state.currentPage = target;
-        renderSpread('prev');
-      }
-    }
-
-    // Background text indexing for instant search
     async function indexTextInBackground() {
       for (let i = 1; i <= state.numPages; i++) {
         if (!state.pdf) return;
         const page = await state.pdf.getPage(i);
         const content = await page.getTextContent();
-        const text = content.items.map(item => item.str).join(' ');
-        state.textIndex.push({ pageNum: i, text });
+        state.textIndex.push({ page: i, text: content.items.map((x) => x.str).join(' ') });
       }
+      state.indexReady = true;
     }
 
     function applyHighlights(textLayer, query) {
-      const spans = textLayer.querySelectorAll('span');
       const q = (query || '').trim().toLowerCase();
-      spans.forEach(span => {
-        span.classList.remove('search-highlight');
-        if (q && span.textContent.toLowerCase().includes(q)) {
-          span.classList.add('search-highlight');
-        }
+      textLayer.querySelectorAll('span').forEach((s) => s.classList.toggle('search-hit', Boolean(q && s.textContent.toLowerCase().includes(q))));
+    }
+
+    function updateMatchNav() {
+      const total = state.matches.length;
+      const idx = state.activeMatchIdx;
+      els.matchCounter.textContent = total > 0 && idx >= 0 ? `${idx + 1} / ${total}` : `0 / ${total}`;
+      els.prevMatchBtn.disabled = total === 0;
+      els.nextMatchBtn.disabled = total === 0;
+      els.searchBody.querySelectorAll('.hit-card').forEach((card, i) => {
+        const active = i === idx;
+        card.classList.toggle('active', active);
+        if (active) card.scrollIntoView({ block: 'nearest' });
       });
+    }
+
+    function jumpToMatch(index) {
+      if (!state.matches.length) return;
+      const len = state.matches.length;
+      state.activeMatchIdx = ((index % len) + len) % len;
+      updateMatchNav();
+      const targetPage = state.matches[state.activeMatchIdx].page;
+      state.flipbook?.flip(targetPage - 1);
     }
 
     function runSearch() {
       const q = els.searchInput.value.trim();
-      state.activeQuery = q;
-      els.searchResults.innerHTML = '';
+      state.query = q;
+      state.matches = [];
+      state.activeMatchIdx = -1;
+      els.searchBody.innerHTML = '';
 
-      // Update highlights on cached pages
-      for (const entry of state.renderedCache.values()) {
-        applyHighlights(entry.textLayer, q);
-      }
+      for (const entry of state.rendered.values()) applyHighlights(entry.textLayer, q);
 
-      if (!q) return;
-      const lower = q.toLowerCase();
-      const matches = state.textIndex.filter(item =>
-        item.text.toLowerCase().includes(lower)
-      );
-
-      if (matches.length === 0) {
-        els.searchResults.innerHTML = '<div class="result-item">No matches found.</div>';
+      if (!q) {
+        els.searchStatus.textContent = 'Type to search across all pages.';
+        updateMatchNav();
         return;
       }
 
-      matches.forEach(m => {
-        const idx = m.text.toLowerCase().indexOf(lower);
-        const start = Math.max(0, idx - 25);
-        const snippet = m.text.slice(start, start + 90).replace(/</g, '&lt;');
-        const div = document.createElement('div');
-        div.className = 'result-item';
-        div.innerHTML = `<strong>Page ${m.pageNum}</strong><br>${snippet}…`;
-        div.onclick = () => {
-          state.currentPage = m.pageNum;
-          renderSpread();
-        };
-        els.searchResults.appendChild(div);
+      const lower = q.toLowerCase();
+      const hits = state.textIndex.filter((t) => t.text.toLowerCase().includes(lower));
+      state.matches = hits;
+
+      els.searchStatus.textContent = state.indexReady
+        ? `Found on ${hits.length} page(s)`
+        : `Indexing… ${hits.length} match(es) so far`;
+
+      if (!hits.length) {
+        els.searchBody.innerHTML = '<div class="hit-card">No matches found.</div>';
+        updateMatchNav();
+        return;
+      }
+
+      hits.forEach((h, i) => {
+        const idx = h.text.toLowerCase().indexOf(lower);
+        const snippet = h.text.slice(Math.max(0, idx - 24), idx + 76).replace(/</g, '&lt;');
+        const card = document.createElement('div');
+        card.className = 'hit-card';
+        card.innerHTML = `<strong>Page ${h.page}</strong><br>${snippet}…`;
+        card.onclick = () => jumpToMatch(i);
+        els.searchBody.appendChild(card);
       });
+
+      jumpToMatch(0);
     }
 
-    // Lazy Thumbnails with IntersectionObserver
-    function buildThumbnails() {
-      els.thumbList.innerHTML = '';
-      const observer = new IntersectionObserver(entries => {
-        entries.forEach(async entry => {
-          if (!entry.isIntersecting) return;
-          const el = entry.target;
-          observer.unobserve(el);
-          const pNum = Number(el.dataset.page);
-          const page = await state.pdf.getPage(pNum);
-          const vp = page.getViewport({ scale: 0.28 });
-          const canvas = el.querySelector('canvas');
-          canvas.width = vp.width;
-          canvas.height = vp.height;
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-        });
-      }, { root: els.thumbList, rootMargin: '120px' });
-
+    function buildThumbnails(activePage) {
+      els.thumbGrid.innerHTML = '';
+      const io = new IntersectionObserver(async (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          io.unobserve(entry.target);
+          const p = Number(entry.target.dataset.page);
+          const page = await state.pdf.getPage(p);
+          const vp = page.getViewport({ scale: 0.24 });
+          const c = entry.target.querySelector('canvas');
+          c.width = vp.width; c.height = vp.height;
+          await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        }
+      }, { root: els.thumbDrawer, rootMargin: '140px' });
       for (let i = 1; i <= state.numPages; i++) {
-        const item = document.createElement('div');
-        item.className = 'thumb-item';
-        item.dataset.page = i;
-        item.innerHTML = `<canvas></canvas><div>Page ${i}</div>`;
-        item.onclick = () => {
-          state.currentPage = i;
-          renderSpread();
-        };
-        els.thumbList.appendChild(item);
-        observer.observe(item);
+        const card = document.createElement('div');
+        card.className = 'thumb-card'; card.dataset.page = i;
+        card.innerHTML = `<canvas></canvas><div>${i}</div>`;
+        card.onclick = () => state.flipbook?.flip(i - 1);
+        els.thumbGrid.appendChild(card); io.observe(card);
       }
+      highlightThumbs(activePage);
     }
 
-    function markActiveThumbnail(visible) {
-      els.thumbList.querySelectorAll('.thumb-item').forEach(el => {
-        el.classList.toggle('active', visible.includes(Number(el.dataset.page)));
-      });
+    function highlightThumbs(page) {
+      els.thumbGrid.querySelectorAll('.thumb-card').forEach((c) => c.classList.toggle('active', Number(c.dataset.page) === page));
     }
 
-    // File selection & Drag-and-Drop
-    async function handleFile(file) {
+    async function onFile(file) {
       if (!file || file.type !== 'application/pdf') return;
-      const buf = await file.arrayBuffer();
-      initPDF(buf);
+      const dl = document.getElementById('downloadLink');
+      dl.href = URL.createObjectURL(file); dl.download = file.name;
+      await initPDF(await file.arrayBuffer(), file.name, 1);
+      showToast(`Loaded ${file.name}`);
     }
 
-    document.getElementById('fileInput').addEventListener('change', e => handleFile(e.target.files[0]));
-    document.getElementById('overlayFileInput').addEventListener('change', e => handleFile(e.target.files[0]));
+    document.getElementById('fileInput').onchange = (e) => onFile(e.target.files[0]);
+    document.getElementById('overlayFile').onchange = (e) => onFile(e.target.files[0]);
+    document.body.ondragover = (e) => e.preventDefault();
+    document.body.ondrop = (e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]); };
 
-    document.body.addEventListener('dragover', e => e.preventDefault());
-    document.body.addEventListener('drop', e => {
-      e.preventDefault();
-      handleFile(e.dataTransfer.files[0]);
-    });
+    document.getElementById('prevBtn').onclick = () => state.flipbook?.flipPrev();
+    document.getElementById('prevSide').onclick = () => state.flipbook?.flipPrev();
+    document.getElementById('nextBtn').onclick = () => state.flipbook?.flipNext();
+    document.getElementById('nextSide').onclick = () => state.flipbook?.flipNext();
+    els.pageInput.onchange = () => state.flipbook?.flip(Math.max(1, Math.min(state.numPages, Number(els.pageInput.value) || 1)) - 1);
 
-    // Controls
-    els.prevBtn.onclick = goPrev;
-    els.sidePrevBtn.onclick = goPrev;
-    els.nextBtn.onclick = goNext;
-    els.sideNextBtn.onclick = goNext;
-
-    els.pageInput.addEventListener('change', () => {
-      const val = Math.max(1, Math.min(state.numPages, Number(els.pageInput.value) || 1));
-      state.currentPage = val;
-      renderSpread();
-    });
-
-    document.getElementById('zoomInBtn').onclick = () => {
-      state.zoom = Math.min(2.2, state.zoom + 0.15);
-      clearCache();
-      renderSpread();
-    };
-    document.getElementById('zoomOutBtn').onclick = () => {
-      state.zoom = Math.max(0.6, state.zoom - 0.15);
-      clearCache();
-      renderSpread();
-    };
-
-    document.getElementById('themeBtn').onclick = () => {
-      state.themeIndex = (state.themeIndex + 1) % themes.length;
-      document.body.className = themes[state.themeIndex];
-    };
-
-    document.getElementById('thumbBtn').onclick = () => {
-      els.searchSidebar.classList.remove('open');
-      els.thumbSidebar.classList.toggle('open');
-    };
-    document.getElementById('closeThumbBtn').onclick = () => els.thumbSidebar.classList.remove('open');
-
-    document.getElementById('searchToggleBtn').onclick = () => {
-      els.thumbSidebar.classList.remove('open');
-      els.searchSidebar.classList.toggle('open');
-      els.searchInput.focus();
-    };
-    document.getElementById('closeSearchBtn').onclick = () => els.searchSidebar.classList.remove('open');
-    document.getElementById('runSearchBtn').onclick = runSearch;
-    els.searchInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') runSearch();
-    });
-
-    // Keyboard shortcuts
-    window.addEventListener('keydown', e => {
-      if (e.target.tagName === 'INPUT') return;
-      if (e.key === 'ArrowRight') goNext();
-      if (e.key === 'ArrowLeft') goPrev();
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        els.thumbSidebar.classList.remove('open');
-        els.searchSidebar.classList.add('open');
-        els.searchInput.focus();
+    els.modeBtn.onclick = () => { state.selectMode = !state.selectMode; savePrefs(); syncPrefButtons(); };
+    els.layoutBtn.onclick = async () => {
+      state.singlePage = !state.singlePage;
+      savePrefs();
+      syncPrefButtons();
+      if (state.pdf) {
+        const current = (state.flipbook?.getCurrentPageIndex() ?? 0) + 1;
+        await rebuildFlipbook(current);
       }
+    };
+    els.soundBtn.onclick = () => { state.soundOn = !state.soundOn; savePrefs(); syncPrefButtons(); };
+    document.getElementById('themeBtn').onclick = () => { state.themeIdx = (state.themeIdx + 1) % themes.length; savePrefs(); syncPrefButtons(); };
+
+    document.getElementById('zoomInBtn').onclick = () => setZoom(state.zoom + 0.2);
+    document.getElementById('zoomOutBtn').onclick = () => setZoom(state.zoom - 0.2);
+    document.getElementById('zoomResetBtn').onclick = () => setZoom(1);
+
+    document.getElementById('fsBtn').onclick = () => (!document.fullscreenElement ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.());
+    document.getElementById('shareBtn').onclick = async () => { try { await navigator.clipboard.writeText(location.href); showToast('Page link copied'); } catch (_) {} };
+    document.getElementById('thumbBtn').onclick = () => { els.searchDrawer.classList.remove('open'); els.thumbDrawer.classList.toggle('open'); };
+    document.getElementById('closeThumbs').onclick = () => els.thumbDrawer.classList.remove('open');
+    document.getElementById('searchBtn').onclick = () => { els.thumbDrawer.classList.remove('open'); els.searchDrawer.classList.toggle('open'); els.searchInput.focus(); };
+    document.getElementById('closeSearch').onclick = () => els.searchDrawer.classList.remove('open');
+    document.getElementById('doSearch').onclick = runSearch;
+    els.prevMatchBtn.onclick = () => jumpToMatch(state.activeMatchIdx - 1);
+    els.nextMatchBtn.onclick = () => jumpToMatch(state.activeMatchIdx + 1);
+    els.searchInput.onkeydown = (e) => { if (e.key === 'Enter') runSearch(); };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { els.thumbDrawer.classList.remove('open'); els.searchDrawer.classList.remove('open'); return; }
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowRight') state.flipbook?.flipNext();
+      if (e.key === 'ArrowLeft') state.flipbook?.flipPrev();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); els.thumbDrawer.classList.remove('open'); els.searchDrawer.classList.add('open'); els.searchInput.focus(); }
     });
 
-    // Responsive resize
-    let resizeTimer;
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        state.isSingleView = window.innerWidth <= 768;
-        clearCache();
-        renderSpread();
-      }, 200);
-    });
-
-    // Start by trying to load ./book.pdf
-    window.addEventListener('DOMContentLoaded', loadDefaultPDF);
+    syncPrefButtons();
+    window.addEventListener('DOMContentLoaded', loadDefault);
   </script>
 </body>
 </html>
